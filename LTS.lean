@@ -1,0 +1,347 @@
+/-
+  MetastableByDesign.Foundations
+  =====================================================
+
+  28 progressive drills (`sorry`), ordered from 1-line tool combinators
+  up through trap/simulation algebra and the bottom meta-theorems.
+-/
+
+set_option linter.unusedVariables false
+set_option autoImplicit false
+
+namespace MetastableByDesign
+namespace Foundations
+
+universe u v u₁ u₂ u₃
+
+-- ============================================================================
+-- PART 1: `Star` COMBINATORS & INVERSION (DRILLS 1 – 10)
+-- ============================================================================
+
+/-- A labeled transition system (inductive state machine specification) over
+    state space `State` and transition labels `Action`. -/
+structure LTS (State : Type u) (Action : Type v) : Type (max u v) where
+  init : State → Prop
+  step : State → Action → State → Prop
+
+/-- Reflexive-transitive closure of a labeled transition relation `step`,
+    indexed by the finite trace of actions `List Action`. -/
+inductive Star {State : Type u} {Action : Type v}
+    (step : State → Action → State → Prop) : State → List Action → State → Prop where
+  | refl (s : State) : Star step s [] s
+  | head {s₁ s₂ s₃ : State} {a : Action} {tr : List Action} :
+      step s₁ a s₂ → Star step s₂ tr s₃ → Star step s₁ (a :: tr) s₃
+
+namespace Star
+
+/-- DRILL 1 (`Star.single`): A single transition forms a 1-action trace. -/
+theorem single {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {s₁ s₂ : State} {a : Action}
+    (h : step s₁ a s₂) : Star step s₁ [a] s₂ := by
+      sorry
+
+/-- DRILL 2 (`Star.trans`): Concatenation of two execution traces. -/
+theorem trans {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop}
+    {s₁ s₂ s₃ : State} {tr₁ tr₂ : List Action}
+    (h₁ : Star step s₁ tr₁ s₂) (h₂ : Star step s₂ tr₂ s₃) :
+    Star step s₁ (tr₁ ++ tr₂) s₃ := by
+      sorry
+
+/-- DRILL 3 (`Star.snoc`): Right-append a single transition onto an execution trace.
+    Hint: Zero induction—compose `trans` and `single`. -/
+theorem snoc {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop}
+    {s₁ s₂ s₃ : State} {tr : List Action} {a : Action}
+    (h₁ : Star step s₁ tr s₂) (h₂ : step s₂ a s₃) :
+    Star step s₁ (tr ++ [a]) s₃ := by
+      sorry
+
+/-- DRILL 4 (`Star.mono`): Monotonicity of traces with respect to sub-relations. -/
+theorem mono {State : Type u} {Action : Type v}
+    {step₁ step₂ : State → Action → State → Prop}
+    (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
+    {s₁ s₂ : State} {tr : List Action}
+    (h : Star step₁ s₁ tr s₂) : Star step₂ s₁ tr s₂ := by
+  sorry
+
+/-- DRILL 5 (`Star.preserve`): Any predicate closed under single transitions
+    is preserved across all finite traces. -/
+theorem preserve {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {P : State → Prop}
+    (hClosed : ∀ s a s', P s → step s a s' → P s')
+    {s₁ s₂ : State} {tr : List Action}
+    (hInit : P s₁) (hTrace : Star step s₁ tr s₂) : P s₂ := by
+  sorry
+
+/-- DRILL 6 (`Star.preserve_and`): Conjunction of two closed predicates is
+    preserved along traces.
+    Hint: Zero induction—port-match `preserve` twice. -/
+theorem preserve_and {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {P Q : State → Prop}
+    (hP : ∀ s a s', P s → step s a s' → P s')
+    (hQ : ∀ s a s', Q s → step s a s' → Q s')
+    {s₁ s₂ : State} {tr : List Action}
+    (hInit : P s₁ ∧ Q s₁) (hTrace : Star step s₁ tr s₂) :
+    P s₂ ∧ Q s₂ := by
+  sorry
+
+/-- DRILL 7 (`Star.frozen_metric`): If a state metric `f` is unchanged across
+    every transition out of `P`, and `P` is closed under `step`, then `f`
+    remains frozen along every trace from `P`. -/
+theorem frozen_metric {State : Type u} {Action : Type v} {Val : Type}
+    {step : State → Action → State → Prop} {P : State → Prop} {f : State → Val}
+    (hClosed : ∀ s a s', P s → step s a s' → P s')
+    (hFrozen : ∀ s a s', P s → step s a s' → f s' = f s)
+    {s₁ s₂ : State} {tr : List Action}
+    (hP : P s₁) (hTrace : Star step s₁ tr s₂) : f s₂ = f s₁ := by
+  sorry
+
+/-- DRILL 8 (`Star.nonincreasing_nat`): If `Φ` never increases along `step`,
+    then `Φ s₂ ≤ Φ s₁` for every trace from `s₁` to `s₂`. -/
+theorem nonincreasing_nat {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {Φ : State → Nat}
+    (hMono : ∀ s a s', step s a s' → Φ s' ≤ Φ s)
+    {s₁ s₂ : State} {tr : List Action}
+    (hTrace : Star step s₁ tr s₂) : Φ s₂ ≤ Φ s₁ := by
+  sorry
+
+/-- DRILL 9 (`Star.nil_iff`): Empty-trace inversion.
+    An empty trace connects `s₁` to `s₂` if and only if `s₁ = s₂`. -/
+theorem nil_iff {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {s₁ s₂ : State} :
+    Star step s₁ [] s₂ ↔ s₁ = s₂ := by
+  sorry
+
+/-- DRILL 10 (`Star.cons_iff`): One-step trace inversion.
+    A trace `a :: tr` from `s₁` to `s₃` splits at some intermediate state `s₂`. -/
+theorem cons_iff {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {s₁ s₃ : State}
+    {a : Action} {tr : List Action} :
+    Star step s₁ (a :: tr) s₃ ↔ ∃ s₂, step s₁ a s₂ ∧ Star step s₂ tr s₃ := by
+  sorry
+
+end Star
+
+-- ============================================================================
+-- PART 2: `Reachable` & `LTS.IsInvariant` MECHANICS (DRILLS 11 – 16)
+-- ============================================================================
+
+/-- Inductive reachability predicate of an `LTS`. -/
+inductive Reachable {State : Type u} {Action : Type v}
+    (M : LTS State Action) : State → Prop where
+  | init {s : State} : M.init s → Reachable M s
+  | step {s s' : State} {a : Action} : Reachable M s → M.step s a s' → Reachable M s'
+
+namespace LTS
+
+/-- `P` is a state invariant of `M` if it holds at every reachable state. -/
+def IsInvariant {State : Type u} {Action : Type v}
+    (M : LTS State Action) (P : State → Prop) : Prop :=
+  ∀ s, Reachable M s → P s
+
+/-- DRILL 11 (`LTS.prove_invariant`): Standard strengthened inductive invariance principle. -/
+theorem prove_invariant {State : Type u} {Action : Type v}
+    (M : LTS State Action) (P : State → Prop)
+    (hInit : ∀ s, M.init s → P s)
+    (hStep : ∀ s a s', Reachable M s → P s → M.step s a s' → P s') :
+    M.IsInvariant P := by
+  sorry
+
+/-- DRILL 12 (`LTS.invariant_weaken`): Implication lifting for invariants.
+    Hint: Zero induction. -/
+theorem invariant_weaken {State : Type u} {Action : Type v}
+    (M : LTS State Action) {P Q : State → Prop}
+    (hP : M.IsInvariant P) (hImp : ∀ s, P s → Q s) :
+    M.IsInvariant Q := by
+  sorry
+
+/-- DRILL 13 (`LTS.invariant_and`): Conjunction of two invariants.
+    Hint: Zero induction. -/
+theorem invariant_and {State : Type u} {Action : Type v}
+    (M : LTS State Action) {P Q : State → Prop}
+    (hP : M.IsInvariant P) (hQ : M.IsInvariant Q) :
+    M.IsInvariant (fun s => P s ∧ Q s) := by
+  sorry
+
+/-- DRILL 14 (`LTS.invariant_of_closed`): Unstrengthened inductive invariance
+    derived directly from `prove_invariant`. -/
+theorem invariant_of_closed {State : Type u} {Action : Type v}
+    (M : LTS State Action) (P : State → Prop)
+    (hInit : ∀ s, M.init s → P s)
+    (hClosed : ∀ s a s', P s → M.step s a s' → P s') :
+    M.IsInvariant P := by
+  sorry
+
+/-- DRILL 15 (`LTS.reachable_of_star`): Cons-to-snoc accumulator bridge from
+    `Star` traces into `Reachable`. -/
+theorem reachable_of_star {State : Type u} {Action : Type v}
+    (M : LTS State Action) {x y : State} {tr : List Action}
+    (hRx : Reachable M x) (hTr : Star M.step x tr y) :
+    Reachable M y := by
+  sorry
+
+/-- DRILL 16 (`LTS.reachable_iff_trace`): Equivalence between inductive
+    `Reachable` and existence of a finite `Star` trace from an initial state. -/
+theorem reachable_iff_trace {State : Type u} {Action : Type v}
+    (M : LTS State Action) (s : State) :
+    Reachable M s ↔ ∃ s₀ tr, M.init s₀ ∧ Star M.step s₀ tr s := by
+  sorry
+
+end LTS
+
+-- ============================================================================
+-- PART 3: TRAP ALGEBRA & METASTABLE META-THEORY (DRILLS 17 – 23)
+-- ============================================================================
+
+/-- `Trap` is closed (absorbing) under transition relation `step`. -/
+def IsClosedTrap {State : Type u} {Action : Type v}
+    (step : State → Action → State → Prop) (Trap : State → Prop) : Prop :=
+  ∀ s a s', Trap s → step s a s' → Trap s'
+
+/-- Every state in `Trap` has at least one enabled transition (active livelock, not deadlock). -/
+def IsLiveTrap {State : Type u} {Action : Type v}
+    (step : State → Action → State → Prop) (Trap : State → Prop) : Prop :=
+  ∀ s, Trap s → ∃ a s', step s a s'
+
+/-- DRILL 17 (`IsClosedTrap.inter`): The intersection of two closed traps is closed. -/
+theorem IsClosedTrap.inter {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
+    (h₁ : IsClosedTrap step T₁) (h₂ : IsClosedTrap step T₂) :
+    IsClosedTrap step (fun s => T₁ s ∧ T₂ s) := by
+  sorry
+
+/-- DRILL 18 (`IsClosedTrap.union`): The union of two closed traps is closed. -/
+theorem IsClosedTrap.union {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
+    (h₁ : IsClosedTrap step T₁) (h₂ : IsClosedTrap step T₂) :
+    IsClosedTrap step (fun s => T₁ s ∨ T₂ s) := by
+  sorry
+
+/-- DRILL 19 (`IsClosedTrap.of_sub_step`): Contravariance in `step`.
+    Removing transitions (moving to a sub-relation `step₁ ⊆ step₂`) cannot
+    break a closed trap's walls. -/
+theorem IsClosedTrap.of_sub_step {State : Type u} {Action : Type v}
+    {step₁ step₂ : State → Action → State → Prop} {Trap : State → Prop}
+    (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
+    (hClosed : IsClosedTrap step₂ Trap) :
+    IsClosedTrap step₁ Trap := by
+  sorry
+
+/-- DRILL 20 (`IsLiveTrap.mono_step`): Covariance in `step`.
+    Adding transitions (moving to a super-relation `step₁ ⊆ step₂`) preserves
+    trap liveness. -/
+theorem IsLiveTrap.mono_step {State : Type u} {Action : Type v}
+    {step₁ step₂ : State → Action → State → Prop} {Trap : State → Prop}
+    (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
+    (hLive : IsLiveTrap step₁ Trap) :
+    IsLiveTrap step₂ Trap := by
+  sorry
+
+/-- DRILL 21 (`IsLiveTrap.union`): The union of two live traps is live. -/
+theorem IsLiveTrap.union {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
+    (h₁ : IsLiveTrap step T₁) (h₂ : IsLiveTrap step T₂) :
+    IsLiveTrap step (fun s => T₁ s ∨ T₂ s) := by
+  sorry
+
+/-- DRILL 22 (`metastable_persistence`):
+    Suppose a trace under `fullStep` drives an initial state `s₀` into `s_trap`
+    satisfying `Trap s_trap`, where `Trap` is closed under `faultFreeStep`.
+    Then every subsequent fault-free continuation remains in `Trap` forever. -/
+theorem metastable_persistence {State : Type u} {Action : Type v}
+    {fullStep faultFreeStep : State → Action → State → Prop}
+    {Trap : State → Prop}
+    (hClosed : IsClosedTrap faultFreeStep Trap)
+    {s₀ s_trap s_final : State} {triggerTrace postTrace : List Action}
+    (_hTrigger : Star fullStep s₀ triggerTrace s_trap)
+    (hEntered : Trap s_trap)
+    (hPost : Star faultFreeStep s_trap postTrace s_final) :
+    Trap s_final := by
+  sorry
+
+/-- DRILL 23 (`live_trap_arbitrary_horizon`):
+    If `Trap` is both closed and live under `step`, then from any trapped
+    state `s`, for every horizon length `n : Nat`, there exists a trace of
+    exact length `n` whose endpoint remains trapped. -/
+theorem live_trap_arbitrary_horizon {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop} {Trap : State → Prop}
+    (hClosed : IsClosedTrap step Trap)
+    (hLive : IsLiveTrap step Trap)
+    {s : State} (hTrap : Trap s) :
+    ∀ n : Nat, ∃ (tr : List Action) (s' : State),
+      tr.length = n ∧ Star step s tr s' ∧ Trap s' := by
+  sorry
+
+-- ============================================================================
+-- PART 4: LYAPUNOV POTENTIAL & STORM-DRAIN META-THEORY (DRILLS 24 – 25)
+-- ============================================================================
+
+/-- DRILL 24 (`potential_drop_along_trace`):
+    Classify actions into progress actions (which strictly decrease `Φ`) vs
+    background actions (which do not increase `Φ`). -/
+theorem potential_drop_along_trace {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop}
+    (Φ : State → Nat) (isProgress : Action → Bool)
+    (hNonInc : ∀ s a s', step s a s' → Φ s' ≤ Φ s)
+    (hDec : ∀ s a s', isProgress a = true → step s a s' → Φ s' + 1 ≤ Φ s)
+    {s₁ s₂ : State} {tr : List Action}
+    (hTrace : Star step s₁ tr s₂) :
+    Φ s₂ + (tr.filter isProgress).length ≤ Φ s₁ := by
+  sorry
+
+/-- DRILL 25 (`complete_drain_at_potential_count`):
+    Once a trace executes `Φ s₁` progress actions, the potential `Φ s₂`
+    is forced to equal `0` (complete recovery). -/
+theorem complete_drain_at_potential_count {State : Type u} {Action : Type v}
+    {step : State → Action → State → Prop}
+    (Φ : State → Nat) (isProgress : Action → Bool)
+    (hNonInc : ∀ s a s', step s a s' → Φ s' ≤ Φ s)
+    (hDec : ∀ s a s', isProgress a = true → step s a s' → Φ s' + 1 ≤ Φ s)
+    {s₁ s₂ : State} {tr : List Action}
+    (hTrace : Star step s₁ tr s₂)
+    (hCount : Φ s₁ ≤ (tr.filter isProgress).length) :
+    Φ s₂ = 0 := by
+  sorry
+
+-- ============================================================================
+-- PART 5: FORWARD SIMULATION ALGEBRA & LIFTING (DRILLS 26 – 28)
+-- ============================================================================
+
+/-- A forward simulation from concrete machine `M₁` to abstract machine `M₂`. -/
+structure ForwardSimulation {S₁ : Type u₁} {S₂ : Type u₂} {Action : Type v}
+    (M₁ : LTS S₁ Action) (M₂ : LTS S₂ Action) (R : S₁ → S₂ → Prop) : Prop where
+  init_sim : ∀ s₁, M₁.init s₁ → ∃ s₂, M₂.init s₂ ∧ R s₁ s₂
+  step_sim : ∀ s₁ s₂ a s₁', R s₁ s₂ → M₁.step s₁ a s₁' →
+    ∃ s₂', M₂.step s₂ a s₂' ∧ R s₁' s₂'
+
+/-- DRILL 26 (`ForwardSimulation.id`): Reflexivity—every LTS forward-simulates
+    itself via equality. -/
+theorem ForwardSimulation.id {S : Type u} {Action : Type v}
+    (M : LTS S Action) :
+    ForwardSimulation M M (fun s₁ s₂ => s₁ = s₂) := by
+  sorry
+
+/-- DRILL 27 (`ForwardSimulation.comp`): Transitivity—forward simulations
+    compose along relational composition. -/
+theorem ForwardSimulation.comp {S₁ : Type u₁} {S₂ : Type u₂} {S₃ : Type u₃} {Action : Type v}
+    {M₁ : LTS S₁ Action} {M₂ : LTS S₂ Action} {M₃ : LTS S₃ Action}
+    {R₁₂ : S₁ → S₂ → Prop} {R₂₃ : S₂ → S₃ → Prop}
+    (sim₁₂ : ForwardSimulation M₁ M₂ R₁₂)
+    (sim₂₃ : ForwardSimulation M₂ M₃ R₂₃) :
+    ForwardSimulation M₁ M₃ (fun s₁ s₃ => ∃ s₂, R₁₂ s₁ s₂ ∧ R₂₃ s₂ s₃) := by
+  sorry
+
+/-- DRILL 28 (`ForwardSimulation.lift_invariant`):
+    Forward simulation lifts abstract invariants down to the concrete machine. -/
+theorem ForwardSimulation.lift_invariant {S₁ : Type u₁} {S₂ : Type u₂} {Action : Type v}
+    {M₁ : LTS S₁ Action} {M₂ : LTS S₂ Action} {R : S₁ → S₂ → Prop}
+    (sim : ForwardSimulation M₁ M₂ R)
+    {P₂ : S₂ → Prop} {P₁ : S₁ → Prop}
+    (hInv₂ : M₂.IsInvariant P₂)
+    (hRel : ∀ s₁ s₂, R s₁ s₂ → P₂ s₂ → P₁ s₁) :
+    M₁.IsInvariant P₁ := by
+  sorry
+
+end Foundations
+end MetastableByDesign
