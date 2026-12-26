@@ -311,14 +311,29 @@ theorem IsClosedTrap.inter {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
     (h₁ : IsClosedTrap step T₁) (h₂ : IsClosedTrap step T₂) :
     IsClosedTrap step (fun s => T₁ s ∧ T₂ s) := by
-  sorry
+  unfold IsClosedTrap at *
+  intro s a s' h1 h2
+  constructor
+  · apply h₁ (s := s) (a := a) (s' := s')
+    · exact h1.left
+    · assumption
+  · apply h₂ (s := s) (a := a) (s' := s')
+    · exact h1.right
+    · assumption
+
 
 /-- DRILL 18 (`IsClosedTrap.union`): The union of two closed traps is closed. -/
 theorem IsClosedTrap.union {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
     (h₁ : IsClosedTrap step T₁) (h₂ : IsClosedTrap step T₂) :
     IsClosedTrap step (fun s => T₁ s ∨ T₂ s) := by
-  sorry
+  unfold IsClosedTrap at *
+  intro s a s' h1 h2
+  rcases h1 with h1l | h1r
+  · left
+    exact h₁ _ _ _ h1l h2
+  · right
+    exact h₂ _ _ _ h1r h2
 
 /-- DRILL 19 (`IsClosedTrap.of_sub_step`): Contravariance in `step`.
     Removing transitions (moving to a sub-relation `step₁ ⊆ step₂`) cannot
@@ -328,7 +343,10 @@ theorem IsClosedTrap.of_sub_step {State : Type u} {Action : Type v}
     (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
     (hClosed : IsClosedTrap step₂ Trap) :
     IsClosedTrap step₁ Trap := by
-  sorry
+  unfold IsClosedTrap at *
+  intro s a s' htrap hstep
+  refine hClosed s a s' htrap ?_
+  exact hSub _ _ _ hstep
 
 /-- DRILL 20 (`IsLiveTrap.mono_step`): Covariance in `step`.
     Adding transitions (moving to a super-relation `step₁ ⊆ step₂`) preserves
@@ -338,14 +356,21 @@ theorem IsLiveTrap.mono_step {State : Type u} {Action : Type v}
     (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
     (hLive : IsLiveTrap step₁ Trap) :
     IsLiveTrap step₂ Trap := by
-  sorry
+  unfold IsLiveTrap at *
+  intro s htrap
+  have ⟨a, s', hstep⟩ := hLive _ htrap
+  exact ⟨_, _, hSub s a s' hstep⟩
 
 /-- DRILL 21 (`IsLiveTrap.union`): The union of two live traps is live. -/
 theorem IsLiveTrap.union {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {T₁ T₂ : State → Prop}
     (h₁ : IsLiveTrap step T₁) (h₂ : IsLiveTrap step T₂) :
     IsLiveTrap step (fun s => T₁ s ∨ T₂ s) := by
-  sorry
+  unfold IsLiveTrap at *
+  intro s
+  rintro (h1 | h2)
+  · exact h₁ _ h1
+  · exact h₂ _ h2
 
 /-- DRILL 22 (`metastable_persistence`):
     Suppose a trace under `fullStep` drives an initial state `s₀` into `s_trap`
@@ -360,7 +385,9 @@ theorem metastable_persistence {State : Type u} {Action : Type v}
     (hEntered : Trap s_trap)
     (hPost : Star faultFreeStep s_trap postTrace s_final) :
     Trap s_final := by
-  sorry
+  apply Star.preserve (hClosed := hClosed)
+  · exact hEntered
+  · exact hPost
 
 /-- DRILL 23 (`live_trap_arbitrary_horizon`):
     If `Trap` is both closed and live under `step`, then from any trapped
@@ -373,7 +400,22 @@ theorem live_trap_arbitrary_horizon {State : Type u} {Action : Type v}
     {s : State} (hTrap : Trap s) :
     ∀ n : Nat, ∃ (tr : List Action) (s' : State),
       tr.length = n ∧ Star step s tr s' ∧ Trap s' := by
-  sorry
+  unfold IsClosedTrap at *
+  unfold IsLiveTrap at *
+  intro n
+  induction n with
+  | zero      => exact ⟨[], s, by simp only [List.length_nil], Star.refl s, hTrap⟩
+  | succ n ih =>
+    rcases ih with ⟨tr, s', htr, hstar, htrap⟩
+    have ⟨a, s'', hsteps''⟩ := hLive s' htrap
+    refine ⟨tr ++ [a], s'', ?_, ?_, ?_⟩
+    · simp only [List.length_append, List.length_cons, List.length_nil, Nat.zero_add, htr]
+    · apply Star.snoc (s₁ := s) (s₂ := s') (s₃ := s'')
+      · assumption
+      · assumption
+    · apply hClosed (s := s') (a := a) (s' := s'')
+      · assumption
+      · exact hsteps''
 
 -- ============================================================================
 -- PART 4: LYAPUNOV POTENTIAL & STORM-DRAIN META-THEORY (DRILLS 24 – 25)
