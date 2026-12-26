@@ -1,7 +1,6 @@
 /-
   MetastableByDesign.Foundations
   =====================================================
-
   28 progressive drills (`sorry`), ordered from 1-line tool combinators
   up through trap/simulation algebra and the bottom meta-theorems.
 -/
@@ -38,7 +37,9 @@ namespace Star
 theorem single {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {s₁ s₂ : State} {a : Action}
     (h : step s₁ a s₂) : Star step s₁ [a] s₂ := by
-      sorry
+  apply Star.head (s₂ := s₂)
+  · assumption
+  · exact refl s₂
 
 /-- DRILL 2 (`Star.trans`): Concatenation of two execution traces. -/
 theorem trans {State : Type u} {Action : Type v}
@@ -46,7 +47,13 @@ theorem trans {State : Type u} {Action : Type v}
     {s₁ s₂ s₃ : State} {tr₁ tr₂ : List Action}
     (h₁ : Star step s₁ tr₁ s₂) (h₂ : Star step s₂ tr₂ s₃) :
     Star step s₁ (tr₁ ++ tr₂) s₃ := by
-      sorry
+  induction tr₁ generalizing s₁ with
+  | nil => match h₁ with
+           | Star.refl s => assumption
+  | cons a tr ih =>
+    match h₁ with
+    | @Star.head _ _  _ _ _ _ _ _ h1 h2 =>
+      exact Star.head h1 (ih h2)
 
 /-- DRILL 3 (`Star.snoc`): Right-append a single transition onto an execution trace.
     Hint: Zero induction—compose `trans` and `single`. -/
@@ -55,7 +62,17 @@ theorem snoc {State : Type u} {Action : Type v}
     {s₁ s₂ s₃ : State} {tr : List Action} {a : Action}
     (h₁ : Star step s₁ tr s₂) (h₂ : step s₂ a s₃) :
     Star step s₁ (tr ++ [a]) s₃ := by
-      sorry
+  induction tr generalizing s₁ with
+  | nil          =>
+    have h₂' := single h₂
+    apply trans
+    · exact h₁
+    · exact h₂'
+  | cons a' tr' ih =>
+    match h₁ with
+    | Star.head hstep hstar =>
+      have ih' := ih hstar
+      exact Star.head hstep ih'
 
 /-- DRILL 4 (`Star.mono`): Monotonicity of traces with respect to sub-relations. -/
 theorem mono {State : Type u} {Action : Type v}
@@ -63,7 +80,12 @@ theorem mono {State : Type u} {Action : Type v}
     (hSub : ∀ s a s', step₁ s a s' → step₂ s a s')
     {s₁ s₂ : State} {tr : List Action}
     (h : Star step₁ s₁ tr s₂) : Star step₂ s₁ tr s₂ := by
-  sorry
+  induction h with
+  | refl => exact Star.refl _
+  | head hstep hstar ih =>
+    apply Star.head
+    · exact hSub _ _ _ hstep
+    · exact ih
 
 /-- DRILL 5 (`Star.preserve`): Any predicate closed under single transitions
     is preserved across all finite traces. -/
@@ -72,7 +94,12 @@ theorem preserve {State : Type u} {Action : Type v}
     (hClosed : ∀ s a s', P s → step s a s' → P s')
     {s₁ s₂ : State} {tr : List Action}
     (hInit : P s₁) (hTrace : Star step s₁ tr s₂) : P s₂ := by
-  sorry
+  induction hTrace with
+  | refl => assumption
+  | head hstep hstar ih =>
+    apply ih
+    clear ih
+    exact hClosed _ _ _ hInit hstep
 
 /-- DRILL 6 (`Star.preserve_and`): Conjunction of two closed predicates is
     preserved along traces.
@@ -84,7 +111,14 @@ theorem preserve_and {State : Type u} {Action : Type v}
     {s₁ s₂ : State} {tr : List Action}
     (hInit : P s₁ ∧ Q s₁) (hTrace : Star step s₁ tr s₂) :
     P s₂ ∧ Q s₂ := by
-  sorry
+  induction hTrace with
+  | refl => assumption
+  | head hstep hstar ih =>
+    apply ih
+    clear ih
+    constructor
+    · apply hP _ _ _ hInit.left hstep
+    · apply hQ _ _ _ hInit.right hstep
 
 /-- DRILL 7 (`Star.frozen_metric`): If a state metric `f` is unchanged across
     every transition out of `P`, and `P` is closed under `step`, then `f`
@@ -95,7 +129,14 @@ theorem frozen_metric {State : Type u} {Action : Type v} {Val : Type}
     (hFrozen : ∀ s a s', P s → step s a s' → f s' = f s)
     {s₁ s₂ : State} {tr : List Action}
     (hP : P s₁) (hTrace : Star step s₁ tr s₂) : f s₂ = f s₁ := by
-  sorry
+  induction hTrace with
+  | refl => rfl
+  | head hstep hstar ih =>
+    have hClosed' := hClosed _ _ _ hP hstep
+    have ih' := ih hClosed'
+    rw [ih']
+    clear ih hClosed ih'
+    exact hFrozen _ _ _ hP hstep
 
 /-- DRILL 8 (`Star.nonincreasing_nat`): If `Φ` never increases along `step`,
     then `Φ s₂ ≤ Φ s₁` for every trace from `s₁` to `s₂`. -/
@@ -104,14 +145,24 @@ theorem nonincreasing_nat {State : Type u} {Action : Type v}
     (hMono : ∀ s a s', step s a s' → Φ s' ≤ Φ s)
     {s₁ s₂ : State} {tr : List Action}
     (hTrace : Star step s₁ tr s₂) : Φ s₂ ≤ Φ s₁ := by
-  sorry
+  induction hTrace with
+  | refl => omega
+  | head hstep hstar ih =>
+    have hMono' := hMono _ _ _ hstep
+    omega
 
 /-- DRILL 9 (`Star.nil_iff`): Empty-trace inversion.
     An empty trace connects `s₁` to `s₂` if and only if `s₁ = s₂`. -/
 theorem nil_iff {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {s₁ s₂ : State} :
     Star step s₁ [] s₂ ↔ s₁ = s₂ := by
-  sorry
+  constructor
+  · intro h
+    match h with
+    | Star.refl _ => rfl
+  · intro h
+    rw [h]
+    exact Star.refl _
 
 /-- DRILL 10 (`Star.cons_iff`): One-step trace inversion.
     A trace `a :: tr` from `s₁` to `s₃` splits at some intermediate state `s₂`. -/
@@ -119,7 +170,13 @@ theorem cons_iff {State : Type u} {Action : Type v}
     {step : State → Action → State → Prop} {s₁ s₃ : State}
     {a : Action} {tr : List Action} :
     Star step s₁ (a :: tr) s₃ ↔ ∃ s₂, step s₁ a s₂ ∧ Star step s₂ tr s₃ := by
-  sorry
+  constructor
+  · intro hstep
+    match hstep with
+    | head hstep hstar =>
+      exact ⟨_, hstep, hstar⟩
+  · intro ⟨s2, h1, h2⟩
+    exact Star.head h1 h2
 
 end Star
 
