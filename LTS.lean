@@ -203,7 +203,11 @@ theorem prove_invariant {State : Type u} {Action : Type v}
     (hInit : ∀ s, M.init s → P s)
     (hStep : ∀ s a s', Reachable M s → P s → M.step s a s' → P s') :
     M.IsInvariant P := by
-  sorry
+  unfold IsInvariant
+  intro s hr
+  induction hr with
+  | init hinit => exact hInit _ hinit
+  | step hrinit hrstep ih => exact hStep _ _ _ hrinit ih hrstep
 
 /-- DRILL 12 (`LTS.invariant_weaken`): Implication lifting for invariants.
     Hint: Zero induction. -/
@@ -211,7 +215,12 @@ theorem invariant_weaken {State : Type u} {Action : Type v}
     (M : LTS State Action) {P Q : State → Prop}
     (hP : M.IsInvariant P) (hImp : ∀ s, P s → Q s) :
     M.IsInvariant Q := by
-  sorry
+  unfold IsInvariant
+  intro s hr
+  apply hImp
+  · unfold IsInvariant at hP
+    apply hP
+    · assumption
 
 /-- DRILL 13 (`LTS.invariant_and`): Conjunction of two invariants.
     Hint: Zero induction. -/
@@ -219,7 +228,13 @@ theorem invariant_and {State : Type u} {Action : Type v}
     (M : LTS State Action) {P Q : State → Prop}
     (hP : M.IsInvariant P) (hQ : M.IsInvariant Q) :
     M.IsInvariant (fun s => P s ∧ Q s) := by
-  sorry
+  unfold IsInvariant at *
+  intro s hr
+  constructor
+  · apply hP
+    · exact hr
+  · apply hQ
+    · exact hr
 
 /-- DRILL 14 (`LTS.invariant_of_closed`): Unstrengthened inductive invariance
     derived directly from `prove_invariant`. -/
@@ -228,7 +243,14 @@ theorem invariant_of_closed {State : Type u} {Action : Type v}
     (hInit : ∀ s, M.init s → P s)
     (hClosed : ∀ s a s', P s → M.step s a s' → P s') :
     M.IsInvariant P := by
-  sorry
+  unfold IsInvariant
+  intro s h
+  induction h with
+  | init hinit => apply hInit _ hinit
+  | step hr hstep ih =>
+      apply hClosed
+      · exact ih
+      · exact hstep
 
 /-- DRILL 15 (`LTS.reachable_of_star`): Cons-to-snoc accumulator bridge from
     `Star` traces into `Reachable`. -/
@@ -236,14 +258,37 @@ theorem reachable_of_star {State : Type u} {Action : Type v}
     (M : LTS State Action) {x y : State} {tr : List Action}
     (hRx : Reachable M x) (hTr : Star M.step x tr y) :
     Reachable M y := by
-  sorry
+  induction hTr with
+  | refl => assumption
+  | head hstep hstar ih =>
+      apply ih
+      apply Reachable.step
+      · exact hRx
+      · exact hstep
 
 /-- DRILL 16 (`LTS.reachable_iff_trace`): Equivalence between inductive
     `Reachable` and existence of a finite `Star` trace from an initial state. -/
 theorem reachable_iff_trace {State : Type u} {Action : Type v}
     (M : LTS State Action) (s : State) :
     Reachable M s ↔ ∃ s₀ tr, M.init s₀ ∧ Star M.step s₀ tr s := by
-  sorry
+  constructor
+  · intro hr
+    induction hr with
+    | init hinit =>
+      refine ⟨_, [], hinit, ?_⟩
+      exact Star.refl _
+    | step hreachable hstep ih =>
+      rename_i a
+      rcases ih with ⟨s0, tr1, hinit, hstar⟩
+      refine ⟨s0, tr1 ++ [a], hinit, ?_⟩
+      apply Star.snoc
+      · exact hstar
+      · exact hstep
+  · intro ⟨s0, tr, hinit, hstar⟩
+    apply reachable_of_star (x := s0)
+    · apply Reachable.init
+      · exact hinit
+    · exact hstar
 
 end LTS
 
