@@ -486,7 +486,12 @@ structure ForwardSimulation {S₁ : Type u₁} {S₂ : Type u₂} {Action : Type
 theorem ForwardSimulation.id {S : Type u} {Action : Type v}
     (M : LTS S Action) :
     ForwardSimulation M M (fun s₁ s₂ => s₁ = s₂) := by
-  sorry
+      constructor
+      · intro s1 hinit
+        exact ⟨s1, hinit, rfl⟩
+      · intro s1 s2 a s1' heq hstep
+        rw [heq] at hstep
+        refine ⟨s1', hstep, rfl⟩
 
 /-- DRILL 27 (`ForwardSimulation.comp`): Transitivity—forward simulations
     compose along relational composition. -/
@@ -496,7 +501,21 @@ theorem ForwardSimulation.comp {S₁ : Type u₁} {S₂ : Type u₂} {S₃ : Typ
     (sim₁₂ : ForwardSimulation M₁ M₂ R₁₂)
     (sim₂₃ : ForwardSimulation M₂ M₃ R₂₃) :
     ForwardSimulation M₁ M₃ (fun s₁ s₃ => ∃ s₂, R₁₂ s₁ s₂ ∧ R₂₃ s₂ s₃) := by
-  sorry
+  constructor
+  · intro s1 hinit
+    rcases sim₁₂ with ⟨siminit₁₂, simstep₁₂⟩
+    rcases sim₂₃ with ⟨siminit₂₃, simstep₂₃⟩
+    have ⟨s₂, h3, h4⟩  := siminit₁₂ _ hinit
+    have ⟨s₃, h5, h6⟩  := siminit₂₃  _ h3
+    refine ⟨s₃, h5, ?_⟩
+    exact ⟨s₂, h4, h6⟩
+  · intro s1 s2 a s1' ⟨s₁, h1, h2⟩ hstep
+    rcases sim₁₂ with ⟨siminit₁₂, simstep₁₂⟩
+    rcases sim₂₃ with ⟨siminit₂₃, simstep₂₃⟩
+    have ⟨s₂, h3, h4⟩ := simstep₁₂ s1 _ _ s1' h1 hstep
+    have ⟨s₃, h5, h6⟩ := simstep₂₃ _ _ _ _ h2 h3
+    refine ⟨_, h5, ?_⟩
+    exact ⟨_, h4, h6⟩
 
 /-- DRILL 28 (`ForwardSimulation.lift_invariant`):
     Forward simulation lifts abstract invariants down to the concrete machine. -/
@@ -507,7 +526,11 @@ theorem ForwardSimulation.lift_invariant {S₁ : Type u₁} {S₂ : Type u₂} {
     (hInv₂ : M₂.IsInvariant P₂)
     (hRel : ∀ s₁ s₂, R s₁ s₂ → P₂ s₂ → P₁ s₁) :
     M₁.IsInvariant P₁ := by
-  sorry
+      unfold LTS.IsInvariant at *
+      sorry -- note to self.
+      -- consider proving `∀ s₁, Reachable M₁ s₁ → ∃ s₂, Reachable M₂ s₂ ∧ R s₁ s₂`
+      -- by inducting on `Reachable M₁ s₁`
+      -- as an intermediate step to proving `∀ (s : S₁), Reachable M₁ s → P₁ s`
 
 end Foundations
 end MetastableByDesign
