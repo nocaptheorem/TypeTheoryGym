@@ -432,7 +432,17 @@ theorem potential_drop_along_trace {State : Type u} {Action : Type v}
     {s₁ s₂ : State} {tr : List Action}
     (hTrace : Star step s₁ tr s₂) :
     Φ s₂ + (tr.filter isProgress).length ≤ Φ s₁ := by
-  sorry
+  induction hTrace with
+  | refl =>
+    simp only [List.filter_nil, List.length_nil, Nat.add_zero, Std.le_refl]
+  | @head s1 s2 s3 a tr' hstep hstar ih =>
+    simp only [List.filter_cons]
+    have _ := hNonInc s1 a s2 hstep
+    split
+    · simp only [List.length_cons]
+      have _ := hDec s1 a s2 (by assumption) hstep
+      omega
+    · omega
 
 /-- DRILL 25 (`complete_drain_at_potential_count`):
     Once a trace executes `Φ s₁` progress actions, the potential `Φ s₂`
@@ -446,7 +456,19 @@ theorem complete_drain_at_potential_count {State : Type u} {Action : Type v}
     (hTrace : Star step s₁ tr s₂)
     (hCount : Φ s₁ ≤ (tr.filter isProgress).length) :
     Φ s₂ = 0 := by
-  sorry
+  induction hTrace with
+  | refl =>
+    simp only [List.filter_nil, List.length_nil, Nat.le_zero_eq] at hCount
+    assumption
+  | @head s1 s2 s3 a' tr' hstep hstar ih =>
+    apply ih
+    simp [List.filter_cons] at hCount
+    have _ := hNonInc s1 a' s2 (by assumption)
+    split at hCount
+    · have _ := hDec s1 a' s2 (by assumption) (by assumption)
+      simp only [List.length_cons] at hCount
+      omega
+    · omega
 
 -- ============================================================================
 -- PART 5: FORWARD SIMULATION ALGEBRA & LIFTING (DRILLS 26 – 28)
