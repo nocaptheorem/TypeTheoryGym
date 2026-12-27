@@ -527,10 +527,30 @@ theorem ForwardSimulation.lift_invariant {S₁ : Type u₁} {S₂ : Type u₂} {
     (hRel : ∀ s₁ s₂, R s₁ s₂ → P₂ s₂ → P₁ s₁) :
     M₁.IsInvariant P₁ := by
       unfold LTS.IsInvariant at *
-      sorry -- note to self.
-      -- consider proving `∀ s₁, Reachable M₁ s₁ → ∃ s₂, Reachable M₂ s₂ ∧ R s₁ s₂`
-      -- by inducting on `Reachable M₁ s₁`
-      -- as an intermediate step to proving `∀ (s : S₁), Reachable M₁ s → P₁ s`
+      have interm: ∀ s₁, Reachable M₁ s₁ → ∃ s₂, Reachable M₂ s₂ ∧ R s₁ s₂ := by
+        intro s₁ hr
+        rcases sim with ⟨sim_init, sim_step⟩
+        induction hr with
+        | @init s1 sinit =>
+          have ⟨s2, hr, hrs1s2⟩ := (sim_init s1 sinit)
+          refine ⟨s2, ?_, ?_⟩
+          · apply Reachable.init
+            · assumption
+          · assumption
+        | @step s s' a hr' hstep ih =>
+          rcases ih with ⟨s2, hr, rss2⟩
+          have ⟨s2', hstep', hrss2⟩ := sim_step s s2 _ _ rss2 hstep
+          refine ⟨s2', ?_, ?_⟩
+          · apply Reachable.step
+            · exact hr
+            · exact hstep'
+          · assumption
+
+      intro s1 hr
+      have ⟨s2, hreach2, hrs1s2⟩ := interm s1 hr
+      apply hRel (s₁ := s1) (s₂ := s2)
+      · assumption
+      · apply hInv₂ _ hreach2
 
 end Foundations
 end MetastableByDesign
