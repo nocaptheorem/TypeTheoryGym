@@ -389,23 +389,70 @@ theorem not_bounded_exists_iff {α : Type} {K P : α → Prop} :
 Used constantly after `injection` or `subst` in transition proofs:
 `(∀ x, x = a → P x) ↔ P a` and `(∃ x, x = a ∧ P x) ↔ P a`! -/
 theorem forall_eq_and_exists_eq {α : Type} (a : α) (P : α → Prop) :
-    ((∀ x, x = a → P x) ↔ P a) ∧ ((∃ x, x = a ∧ P x) ↔ P a) := by
-  sorry
+  ((∀ x, x = a → P x) ↔ P a) ∧ ((∃ x, x = a ∧ P x) ↔ P a) := by
+    constructor
+    · constructor
+      · intro h
+        exact h a (rfl)
+      · intro h1 x h2
+        rwa [h2]
+    · constructor
+      · intro ⟨x, h1, h2⟩
+        rwa [h1] at h2
+      · intro h
+        exact ⟨a, rfl, h⟩
 
 /-- EXERCISE 4.11: Factoring `∃!` into Existence + Pairwise Uniqueness (`existsUnique_of_exists_of_unique`). -/
 theorem existsUnique_of_exists_of_unique {α : Type} {P : α → Prop}
-    (hex : ∃ x, P x) (huniq : ∀ x y, P x → P y → x = y) : ∃! x, P x := by
-  sorry
+  (hex : ∃ x, P x) (huniq : ∀ x y, P x → P y → x = y) : ∃! x, P x := by
+    unfold ExistsUnique
+    rcases hex with ⟨x, hpx⟩
+    refine ⟨x, ?_⟩
+    constructor
+    · dsimp only
+      assumption
+    · dsimp only
+      intro y h2
+      refine huniq y x ?_  ?_ <;> assumption
 
 /-- EXERCISE 4.12: Extracting existence & pairwise uniqueness from `∃!` (`existsUnique_elim_laws`). -/
 theorem existsUnique_elim_laws {α : Type} {P : α → Prop} (h : ∃! x, P x) :
-    (∃ x, P x) ∧ (∀ y z, P y → P z → y = z) := by
-  sorry
+  (∃ x, P x) ∧ (∀ y z, P y → P z → y = z) := by
+    unfold ExistsUnique at h
+    rcases h with ⟨x, h1, h2⟩
+    constructor
+    · exact ⟨x, by assumption⟩
+    · intro y z h3 h4
+      have h5 := h2 y (by assumption)
+      have h6 := h2 z (by assumption)
+      rw [h5]
+      exact Eq.symm h6
 
 /-- EXERCISE 4.13: Equivalence congruence of `∃!` (`existsUnique_congr`). -/
 theorem existsUnique_congr {α : Type} {P Q : α → Prop}
-    (heq : ∀ x, P x ↔ Q x) : (∃! x, P x) ↔ (∃! x, Q x) := by
-  sorry
+  (heq : ∀ x, P x ↔ Q x) : (∃! x, P x) ↔ (∃! x, Q x) := by
+    unfold ExistsUnique at *
+    constructor
+    · intro ⟨x, h1, h2⟩
+      dsimp only at h1
+      refine ⟨x, ?_⟩
+      dsimp only
+      constructor
+      · exact (heq x).mp h1
+      · intro y qy
+        apply h2
+        · apply (heq y).mpr
+          · assumption
+    · intro ⟨x, h1, h2⟩
+      refine ⟨x, ?_⟩
+      dsimp only at *
+      constructor
+      · apply (heq x).mpr
+        · assumption
+      · intro y hpy
+        apply h2
+        · apply (heq y).mp
+          · assumption
 
 /-- EXERCISE 4.14: Unique next-state characterization (`step_existsUnique_iff`). -/
 theorem step_existsUnique_iff {State Act : Type} (step : State → Act → State → Prop) :
