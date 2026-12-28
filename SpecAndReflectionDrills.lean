@@ -131,50 +131,114 @@ def sumFirstN : Nat → Nat
 Prove `2 * sumFirstN n = n * (n + 1)` using
 `induction n with | zero => ... | succ k ih => ...`! -/
 theorem sumFirstN_twice (n : Nat) : 2 * sumFirstN n = n * (n + 1) := by
-  sorry
+  induction n with
+  | zero      => rfl
+  | succ n ih =>
+    unfold sumFirstN
+    have h : 2 * (sumFirstN n  + (n + 1)) =
+             2 * (sumFirstN n) + 2 * (n + 1) := by simp +arith only
+    rw [h, ih]
+    grind only
 
 /-- EXERCISE 3.10: Accumulator induction via `induction n generalizing acc` (`addTail_eq_add`)!
 In tactic mode, `induction n generalizing acc` builds the `∀ acc` accumulator motive for you! -/
 theorem addTail_eq_add (n acc : Nat) : addTail n acc = acc + n := by
-  sorry
+  induction n generalizing acc with
+  | zero      =>
+      unfold addTail
+      rfl
+  | succ n ih =>
+      unfold addTail
+      have ih' := ih (acc + 1)
+      rw [ih']
+      grind only
 
 /-- EXERCISE 3.11: List accumulator reversal via `induction xs generalizing acc` (`revTail_eq_reverse_append`)!
 Watch how `induction xs generalizing acc` + `simp` closes it in 5 lines! -/
 theorem revTail_eq_reverse_append {α : Type} (xs acc : List α) :
-    revTail xs acc = xs.reverse ++ acc := by
-  sorry
+  revTail xs acc = xs.reverse ++ acc := by
+    induction xs generalizing acc with
+    | nil          => rfl
+    | cons x xs ih =>
+        have ih' := ih (acc.cons x)
+        unfold revTail
+        rw [ih']
+        simp only [List.reverse_cons,
+                   List.append_assoc,
+                   List.cons_append,
+                   List.nil_append]
 
 /-- EXERCISE 3.12: `List.foldl` shift law via `generalizing` (`foldl_add_shift`).
 Prove `xs.foldl (fun acc x => acc + x) init = init + xs.foldl (fun acc x => acc + x) 0`
 by `induction xs generalizing init`! -/
 theorem foldl_add_shift (xs : List Nat) (init : Nat) :
-    xs.foldl (fun acc x => acc + x) init =
-      init + xs.foldl (fun acc x => acc + x) 0 := by
-  sorry
+  xs.foldl (fun acc x => acc + x) init =
+  init + xs.foldl (fun acc x => acc + x) 0 := by
+    induction xs generalizing init with
+    | nil          => rfl
+    | cons x xs ih =>
+      simp only [List.foldl_cons, Nat.zero_add]
+      have ih' := ih (init + x)
+      rw [ih']
+      grind only
 
 /-- EXERCISE 3.13: Filtering messages never increases log length (`filterByEpoch_length_le`).
 Hint: `induction ms`, unfold `filterByEpoch`, `split` on the `if`, and use `omega`! -/
 theorem filterByEpoch_length_le (e : Nat) (ms : List ReplicaMsg) :
-    (filterByEpoch e ms).length ≤ ms.length := by
-  sorry
+  (filterByEpoch e ms).length ≤ ms.length := by
+    induction ms with
+    | nil          =>
+      simp only [List.length_nil, Nat.le_zero_eq, List.length_eq_zero_iff]
+      rfl
+    | cons x xs ih =>
+      simp only [filterByEpoch]
+      split
+      · simp only [List.length_cons, Nat.add_le_add_iff_right]
+        assumption
+      · simp only [List.length_cons]
+        omega
 
 /-- EXERCISE 3.14: Every message surviving `filterByEpoch e` has `msgEpoch m = e` (`filterByEpoch_mem_epoch`).
 Hint: `induction ms`, unfold `filterByEpoch` at `hMem`, `split at hMem`, and unpack `List.mem_cons`! -/
 theorem filterByEpoch_mem_epoch (e : Nat) (ms : List ReplicaMsg) (m : ReplicaMsg)
-    (hMem : m ∈ filterByEpoch e ms) : msgEpoch m = e := by
-  sorry
+  (hMem : m ∈ filterByEpoch e ms) : msgEpoch m = e := by
+    induction ms with
+    | nil          => contradiction
+    | cons x xs ih =>
+      simp only [filterByEpoch] at hMem
+      split at hMem
+      · rename_i h
+        simp only [beq_iff_eq] at h
+        have h3: m = x ∨ m ∈ filterByEpoch e xs := by grind only [= List.mem_cons]
+        rcases h3 with h31 | h32
+        · rwa [h31]
+        · exact ih h32
+      · exact ih hMem
 
 /-- EXERCISE 3.15: `filterByEpoch` distributes over `++` (`filterByEpoch_append`). -/
 theorem filterByEpoch_append (e : Nat) (ms₁ ms₂ : List ReplicaMsg) :
-    filterByEpoch e (ms₁ ++ ms₂) = filterByEpoch e ms₁ ++ filterByEpoch e ms₂ := by
-  sorry
+  filterByEpoch e (ms₁ ++ ms₂) = filterByEpoch e ms₁ ++ filterByEpoch e ms₂ := by
+    induction ms₁ with
+    | nil          => rfl
+    | cons x xs ih =>
+      simp [filterByEpoch];
+      split
+      · simp only [List.cons_append, List.cons.injEq, true_and]
+        exact ih
+      · exact ih
 
 /-- EXERCISE 3.16: `filterByEpoch` is idempotent (`filterByEpoch_idem`).
 Filtering an already-filtered epoch stream a second time is a no-op! -/
 theorem filterByEpoch_idem (e : Nat) (ms : List ReplicaMsg) :
-    filterByEpoch e (filterByEpoch e ms) = filterByEpoch e ms := by
-  sorry
-
+  filterByEpoch e (filterByEpoch e ms) = filterByEpoch e ms := by
+    induction ms with
+    | nil => rfl
+    | cons x xs ih =>
+      by_cases h: msgEpoch x == e
+      · simp only [filterByEpoch, h, ↓reduceIte, List.cons.injEq, true_and]
+        exact ih
+      · simp only [filterByEpoch, h, Bool.false_eq_true, ↓reduceIte]
+        exact ih
 
 -- ============================================================================
 -- PART 4: UNIVERSAL, EXISTENTIAL & UNIQUE QUANTIFICATION (`∀`, `∃`, `∃!`, `TrUnique`) (4.1 – 4.16)
@@ -206,51 +270,120 @@ def TrUnique {State Act : Type} (step : State → Act → State → Prop)
 /-- EXERCISE 4.1: Functoriality / monotonicity of `Exists` (`exists_map`). -/
 theorem exists_map {α : Type} {P Q : α → Prop}
     (himp : ∀ x, P x → Q x) (hex : ∃ x, P x) : ∃ x, Q x := by
-  sorry
+  rcases hex with ⟨x, hpx⟩
+  refine ⟨x, ?_⟩
+  apply himp
+  · assumption
 
 /-- EXERCISE 4.2: Universal quantification distributes over conjunction (`forall_and_distrib`). -/
 theorem forall_and_distrib {α : Type} {P Q : α → Prop} :
-    (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by
-  sorry
+  (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by
+    constructor
+    · intro h
+      constructor
+      · intro x
+        exact (h x).left
+      · intro x
+        exact (h x).right
+    · intro ⟨h1, h2⟩ x
+      exact ⟨h1 x, h2 x⟩
 
 /-- EXERCISE 4.3: Disjunction of universals implies universal disjunction (`forall_or_imp`). -/
 theorem forall_or_imp {α : Type} {P Q : α → Prop} :
-    (∀ x, P x) ∨ (∀ x, Q x) → ∀ x, P x ∨ Q x := by
-  sorry
+  (∀ x, P x) ∨ (∀ x, Q x) → ∀ x, P x ∨ Q x := by
+    rintro (h1 | h2)
+    · intro x
+      left
+      exact h1 x
+    · intro x
+      right
+      exact h2 x
 
 /-- EXERCISE 4.4: Existential quantification distributes over disjunction (`exists_or_distrib`). -/
 theorem exists_or_distrib {α : Type} {P Q : α → Prop} :
-    (∃ x, P x ∨ Q x) ↔ (∃ x, P x) ∨ (∃ x, Q x) := by
-  sorry
+  (∃ x, P x ∨ Q x) ↔ (∃ x, P x) ∨ (∃ x, Q x) := by
+    constructor
+    · intro ⟨x, hor⟩
+      rcases hor with h1 | h2
+      · left
+        exact ⟨x, h1⟩
+      · right
+        exact ⟨x, h2⟩
+    · rintro (⟨x, h1⟩  | ⟨x, h2⟩)
+      · refine ⟨x, ?_⟩
+        left
+        assumption
+      · refine ⟨x, ?_⟩
+        right
+        assumption
 
 /-- EXERCISE 4.5: Pulling a constant proposition out of `∃` (`exists_and_const_right`).
 Prove `(∃ x, P x ∧ R) ↔ (∃ x, P x) ∧ R` (needs NO inhabited assumption on `α`!). -/
 theorem exists_and_const_right {α : Type} {P : α → Prop} {R : Prop} :
-    (∃ x, P x ∧ R) ↔ (∃ x, P x) ∧ R := by
-  sorry
+  (∃ x, P x ∧ R) ↔ (∃ x, P x) ∧ R := by
+    constructor
+    · intro ⟨x, hpx, r⟩
+      exact ⟨⟨x, hpx⟩, r⟩
+    · intro ⟨⟨x, hpx⟩ , r⟩
+      exact ⟨x, hpx, r⟩
 
 /-- EXERCISE 4.6: Currying an existential premise (`exists_imp_iff_forall`). -/
 theorem exists_imp_iff_forall {α : Type} {P : α → Prop} {R : Prop} :
-    ((∃ x, P x) → R) ↔ (∀ x, P x → R) := by
-  sorry
+  ((∃ x, P x) → R) ↔ (∀ x, P x → R) := by
+    constructor
+    · intro h x hpx
+      apply h
+      · exact ⟨x, hpx⟩
+    · intro h ⟨x, hpx⟩
+      exact h x hpx
 
 /-- EXERCISE 4.7: Swapping like quantifiers (`forall_swap_exists_swap`). -/
 theorem forall_swap_exists_swap {α β : Type} {R : α → β → Prop} :
     ((∀ x y, R x y) ↔ (∀ y x, R x y)) ∧
     ((∃ x y, R x y) ↔ (∃ y x, R x y)) := by
-  sorry
+  constructor
+  · constructor
+    · intro h y x
+      exact h x y
+    · intro h x y
+      exact h y x
+  · constructor
+    · intro ⟨x, y, h⟩
+      exact ⟨y, x, h⟩
+    · intro ⟨y, x, h⟩
+      exact ⟨x, y, h⟩
 
 /-- EXERCISE 4.8: Uniform witness vs dependent witness (`exists_forall_imp_forall_exists`). -/
 theorem exists_forall_imp_forall_exists {α β : Type} {R : α → β → Prop} :
     (∃ x, ∀ y, R x y) → (∀ y, ∃ x, R x y) := by
-  sorry
+  intro ⟨x, h⟩ y
+  refine ⟨x, ?_⟩
+  apply h
 
 /-- EXERCISE 4.9: Constructive existential negation (`not_exists_iff_forall_not`) &
 bounded existential negation (`not_bounded_exists_iff`). -/
 theorem not_bounded_exists_iff {α : Type} {K P : α → Prop} :
-    ((¬∃ x, P x) ↔ (∀ x, ¬P x)) ∧
-    ((¬∃ x, K x ∧ P x) ↔ (∀ x, K x → ¬P x)) := by
-  sorry
+  ((¬∃ x, P x) ↔ (∀ x, ¬P x)) ∧
+  ((¬∃ x, K x ∧ P x) ↔ (∀ x, K x → ¬P x)) := by
+    constructor
+    · constructor
+      · intro h x hpx
+        simp only [not_exists] at h
+        apply h
+        · exact hpx
+      · intro h1 ⟨x, hpx⟩
+        apply h1
+        · exact hpx
+    · constructor
+      · intro h1 x h3 h4
+        apply h1
+        · refine ⟨x, ?_, ?_⟩
+          · assumption
+          · assumption
+      · intro h1 ⟨x, h2⟩
+        apply h1
+        · exact h2.left
+        · exact h2.right
 
 /-- EXERCISE 4.10: One-point elimination laws (`forall_eq_and_exists_eq`).
 Used constantly after `injection` or `subst` in transition proofs:
