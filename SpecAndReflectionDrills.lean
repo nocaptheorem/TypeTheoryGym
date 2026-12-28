@@ -62,13 +62,15 @@ def revTail {α : Type} : List α → List α → List α
 Solve in 1–2 lines with `rw [h1, ← h2, h3]`! -/
 theorem rw_chain_bridge {α β : Type} (f : α → β) {a b c d : α}
     (h1 : a = b) (h2 : c = b) (h3 : c = d) : f a = f d := by
-  sorry
+  rw [h1]
+  rw [←h2]
+  rw [h3]
 
-/-- EXERCISE 3.2: Rewriting inside a hypothesis with `rw [...] at ...` and `rwa` (`rw_at_hyp_drill`).
-`rwa [hEq] at hP` rewrites `hP` and immediately closes the goal by assumption! -/
+/-- EXERCISE 3.2: Rewriting inside a hypothesis with `rw [...] at ...` and `rwa` (`rw_at_hyp_drill`). `rwa [hEq] at hP` rewrites `hP` and immediately closes the goal by assumption! -/
 theorem rw_at_hyp_drill {α : Type} (P : α → Prop) {x y z : α}
     (hxy : x = y) (hzy : z = y) (hPx : P x) : P z := by
-  sorry
+  rw [hzy]
+  rwa [hxy] at hPx
 
 /-- EXERCISE 3.3: Backward goal reduction with `suffices` (`suffices_drill`).
 `Cslib` uses `suffices H : Mid by ...` constantly to state a cleaner intermediate claim,
@@ -76,27 +78,29 @@ close the main goal from `H` in 1 line, and then prove `Mid`! -/
 theorem suffices_drill (f : Nat → Nat) (x y : Nat)
     (hMono : ∀ a b, a ≤ b → f a ≤ f b)
     (hStep : x + 2 ≤ y) : f x ≤ f y := by
-  sorry
+  exact hMono _ _ (by omega: x ≤ y)
 
 /-- EXERCISE 3.4: Constructor disjointness via `nomatch` (`msg_disjoint_heartbeat_append`).
 `nomatch h` (or `cases h`) kills impossible constructor equalities in 1 word! -/
 theorem msg_disjoint_heartbeat_append {e1 e2 s p : Nat}
     (h : ReplicaMsg.heartbeat e1 = ReplicaMsg.append e2 s p) : False := by
-  sorry
+  nomatch h
 
 /-- EXERCISE 3.5: Multi-field constructor injectivity via `injection` (`msg_append_inj`).
 `injection h with he hs hp` extracts ALL field equalities of `ReplicaMsg.append` at once! -/
 theorem msg_append_inj {e1 e2 s1 s2 p1 p2 : Nat}
     (h : ReplicaMsg.append e1 s1 p1 = ReplicaMsg.append e2 s2 p2) :
     e1 = e2 ∧ s1 = s2 ∧ p1 = p2 := by
-  sorry
+  cases h
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- EXERCISE 3.6: Context cleanup via `subst` (`subst_cleanup_drill`).
 When `heq : x = expr` has a free variable `x` on one side, `subst heq` substitutes `x`
 everywhere in the context and goal and deletes `x` cleanly! -/
 theorem subst_cleanup_drill (P : Nat → Nat → Prop) {a b c : Nat}
     (ha : a = b + 1) (hc : b + 1 = c) (hP : P a a) : P c (b + 1) := by
-  sorry
+  rw [← hc]
+  rwa [ha] at hP
 
 /-- EXERCISE 3.7: Congruence tactic `congr` on composite structures (`congr_pair_list`).
 `congr 1` peels off matching outer constructors (`Prod.mk`, `List.cons`, `some`, etc.)
@@ -104,7 +108,8 @@ and leaves ONLY the differing subterms as subgoals! -/
 theorem congr_pair_list {α : Type} (x y : α) (xs ys : List α) (k m : Nat)
     (hxy : x = y) (hxs : xs = ys) (hkm : 0 + k = m) :
     (x :: xs, k) = (y :: ys, m) := by
-  sorry
+  simp only [Prod.mk.injEq, List.cons.injEq]
+  exact ⟨⟨hxy, hxs⟩, by grind only⟩
 
 /-- EXERCISE 3.8: Equation-retaining case split `cases hEq : expr` (`cases_eq_retain_drill`).
 CRITICAL PROTOCOL PATTERN: Suppose `g : Nat → Option Nat` is an opaque/complex step function
@@ -114,7 +119,9 @@ If you run plain `cases g x`, Lean forgets the link unless `g x` is rewritten ev
 theorem cases_eq_retain_drill (g : Nat → Option Nat) (x : Nat)
     (hOk : match g x with | some v => 0 < v | none => False) :
     ∃ v, g x = some v ∧ 0 < v := by
-  sorry
+  split at hOk
+  · exact ⟨_, by assumption, hOk⟩
+  · contradiction
 
 def sumFirstN : Nat → Nat
   | 0     => 0
