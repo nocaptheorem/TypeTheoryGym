@@ -540,7 +540,7 @@ theorem inj_opaque_fn (encode : Nat → Nat) (m1 m2 : ReplicaMsg)
   (hInj : ∀ a b, encode a = encode b → a = b) :
   msgEpoch m1 = msgEpoch m2 := by
     injection h with hval_eq
-    exact hInj (a := msgEpoch m1) (b := msgEpoch m2) hval_eq
+    exact hInj _ _ hval_eq
 
 /-- DRILL 3.5c (`injection` chained — nested constructors with expressions).
 Here `List.cons` wraps `ReplicaMsg.heartbeat (2 * e)`. `cases h` chokes on `2 * e1 = 2 * e2`.
@@ -565,8 +565,7 @@ theorem cases_multi_var_subst (Valid : Nat → Nat → Nat → Prop)
   (h : ReplicaMsg.append e1 s1 p1 = ReplicaMsg.append e2 s2 p2)
   (hValid : Valid e1 s1 p1) :
   Valid e2 s2 p2 := by
-    injection h with epoch_eq seq_eq payload_eq
-    subst epoch_eq seq_eq payload_eq
+    cases h
     assumption
 
 /-- DRILL 3.5e (`cases` or `injection` + `subst` — dependent transport).
@@ -580,8 +579,7 @@ theorem cases_dependent_fin {n1 n2 : Nat}
   (P : (n : Nat) → Fin n → Prop) (idx : Fin n1)
   (hP : P n1 idx) :
   ∃ idx' : Fin n2, P n2 idx' := by
-    injection h with epoch_eq
-    subst epoch_eq
+    cases h
     exact ⟨idx, hP⟩
 
 -- ============================================================================
@@ -672,7 +670,7 @@ theorem subst_vars_batch (ValidLog : Nat → Nat → Nat → Nat → Prop)
     (he : e1 = e2) (hs : s1 = s2 + k) (hp : p2 = p1)
     (hOk : ValidLog e1 s1 p1 k) :
     ValidLog e2 (s2 + k) p2 k := by
-  subst he hs hp
+  subst_vars
   assumption
 
 /-- DRILL 3.6c (`subst` unblocks definitional reduction).
