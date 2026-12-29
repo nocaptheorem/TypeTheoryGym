@@ -456,29 +456,244 @@ theorem existsUnique_congr {α : Type} {P Q : α → Prop}
 
 /-- EXERCISE 4.14: Unique next-state characterization (`step_existsUnique_iff`). -/
 theorem step_existsUnique_iff {State Act : Type} (step : State → Act → State → Prop) :
-    (∀ s a, ∃! s', step s a s') ↔
-    ((∀ s a, Enabled step s a) ∧ Deterministic step) := by
-  sorry
+  (∀ s a, ∃! s', step s a s') ↔
+  ((∀ s a, Enabled step s a) ∧ Deterministic step) := by
+    unfold ExistsUnique Enabled Deterministic
+    constructor
+    · intro h
+      constructor
+      · intro s a
+        have ⟨s', hstep, h1⟩ := h s a
+        refine ⟨s', ?_⟩
+        dsimp only at hstep
+        exact hstep
+      · intro s a s₁ s₂ hstep1 hstep2
+        dsimp only at h
+        have ⟨s', hstep, h⟩  := h s a
+        have h1 := h s₁ (by assumption)
+        have h2 := h s₂ (by assumption)
+        rw [h1, h2]
+    · intro ⟨h1, h2⟩  s a
+      dsimp only
+      have ⟨s', hstep⟩ := h1 s a
+      refine ⟨s', ?_⟩
+      constructor
+      · assumption
+      · intro s'' h
+        apply Eq.symm
+        exact h2 s a s' s'' (by assumption) (by assumption)
 
 /-- EXERCISE 4.15: `Cslib` `TrUnique` implies unique `(a, s')` pair (`trUnique_iff_existsUnique_pair`).
 In deterministic protocol phases (like Diffie-Hellman send/recv in `Cslib.StatefulProcesses`),
 `TrUnique step s a s'` forces EVERY transition from `s` to equal `(a, s')`! -/
 theorem trUnique_imp_existsUnique_pair {State Act : Type}
-    (step : State → Act → State → Prop) {s s' : State} {a : Act}
-    (hU : TrUnique step s a s') :
-    ∃! p : Act × State, step s p.1 p.2 := by
-  sorry
+  (step : State → Act → State → Prop) {s s' : State} {a : Act}
+  (hU : TrUnique step s a s') :
+  ∃! p : Act × State, step s p.1 p.2 := by
+    unfold ExistsUnique
+    unfold TrUnique at hU
+    dsimp only
+    rcases hU with ⟨h1, h2⟩
+    refine ⟨(a, s'), h1, ?_⟩
+    intro ⟨a', s''⟩ h3
+    dsimp only at h3
+    simp only [Prod.mk.injEq]
+    exact h2 a' s'' h3
 
 /-- EXERCISE 4.16: `TrUnique` inversion eliminator (`trUnique_invert_step`).
 If `TrUnique step s a₁ s₁` holds, then ANY invariant/property `Q a₂ s₂` of an arbitrary
 outgoing step `step s a₂ s₂` reduces immediately to `Q a₁ s₁`! -/
 theorem trUnique_invert_step {State Act : Type}
-    {step : State → Act → State → Prop} {s s₁ s₂ : State} {a₁ a₂ : Act}
-    {Q : Act → State → Prop}
-    (hU : TrUnique step s a₁ s₁) (hGoal : Q a₁ s₁)
-    (hStep : step s a₂ s₂) : Q a₂ s₂ := by
+  {step : State → Act → State → Prop} {s s₁ s₂ : State} {a₁ a₂ : Act}
+  {Q : Act → State → Prop}
+  (hU : TrUnique step s a₁ s₁) (hGoal : Q a₁ s₁)
+  (hStep : step s a₂ s₂) : Q a₂ s₂ := by
+    unfold TrUnique at hU
+    suffices h: a₂  = a₁  ∧ s₂  = s₁  by
+      rw [h.left, h.right]
+      assumption
+    rcases hU with ⟨hstep1, h⟩
+    exact h a₂ s₂ (by assumption)
+
+-- ============================================================================
+-- SUPPLEMENTAL DRILLS (3.5a – 3.5e): `injection` vs `cases`
+-- ============================================================================
+
+/-- DRILL 3.5a (`injection` required — compound arithmetic inside constructor).
+TRY `cases h` FIRST to see Lean reject it: `cases` tries to unify `e1 + 1` with
+`e2 + 1` as free variables and fails.
+USE `injection h with he hs _` to extract `he : e1 + 1 = e2 + 1` and `hs : s1 = s2`,
+then close `e1 = e2` with `omega`. -/
+theorem inj_compound_expr {e1 e2 s1 s2 p1 p2 : Nat}
+  (h : ReplicaMsg.append (e1 + 1) s1 p1 = ReplicaMsg.append (e2 + 1) s2 p2) :
+  e1 = e2 ∧ s1 = s2 := by
+    injection h with hepoch_eq hseq_eq hpayload_eq
+    refine ⟨?_, hseq_eq⟩
+    clear hseq_eq hpayload_eq
+    exact Nat.add_right_cancel hepoch_eq
+
+/-- DRILL 3.5b (`injection` required — opaque function call inside constructor).
+`cases h` cannot unify opaque terms `encode (msgEpoch m1)` and `encode (msgEpoch m2)`.
+USE `injection h with hEnc` to peel off `Option.some` and hand `hEnc` directly to `hInj`. -/
+theorem inj_opaque_fn (encode : Nat → Nat) (m1 m2 : ReplicaMsg)
+  (h : Option.some (encode (msgEpoch m1)) = Option.some (encode (msgEpoch m2)))
+  (hInj : ∀ a b, encode a = encode b → a = b) :
+  msgEpoch m1 = msgEpoch m2 := by
+    injection h with hval_eq
+    exact hInj (a := msgEpoch m1) (b := msgEpoch m2) hval_eq
+
+/-- DRILL 3.5c (`injection` chained — nested constructors with expressions).
+Here `List.cons` wraps `ReplicaMsg.heartbeat (2 * e)`. `cases h` chokes on `2 * e1 = 2 * e2`.
+USE `injection h with hHead hTail`, then run a second `injection hHead with hEpoch`
+to peel the inner constructor layer, and finish with `omega`. -/
+theorem inj_nested_layers {e1 e2 : Nat} {ms1 ms2 : List ReplicaMsg}
+  (h : (ReplicaMsg.heartbeat (2 * e1) :: ms1) = (ReplicaMsg.heartbeat (2 * e2) :: ms2)) :
+  e1 = e2 ∧ ms1 = ms2 := by
+    injection h with head tail
+    refine ⟨?_, tail⟩
+    clear tail
+    injection head with hhead_eq
+    omega
+
+/-- DRILL 3.5d (`cases` wins — all fields are free variables used across hypotheses).
+`injection h with he hs hp` works here, but leaves you with 3 separate equalities to
+rewrite or `subst` manually. Because all 6 arguments are bare variables,
+USE `cases h` to extract AND substitute all three fields across `hValid` and the goal
+in a single step. -/
+theorem cases_multi_var_subst (Valid : Nat → Nat → Nat → Prop)
+  {e1 e2 s1 s2 p1 p2 : Nat}
+  (h : ReplicaMsg.append e1 s1 p1 = ReplicaMsg.append e2 s2 p2)
+  (hValid : Valid e1 s1 p1) :
+  Valid e2 s2 p2 := by
+    injection h with epoch_eq seq_eq payload_eq
+    subst epoch_eq seq_eq payload_eq
+    assumption
+
+/-- DRILL 3.5e (`cases` or `injection` + `subst` — dependent transport).
+Notice `idx : Fin n1` and `hP : P n1 idx` depend on `n1`.
+1. Try `injection h with hn; rw [hn]`: `rw` FAILS (`motive is not type correct`).
+2. Try `injection h with hn; subst hn`: SUCCEEDS, because `subst` transports dependent types.
+3. Try `cases h` alone: SUCCEEDS in one line because `cases` on free-variable constructor
+   equalities performs both `injection` and `subst` automatically. -/
+theorem cases_dependent_fin {n1 n2 : Nat}
+  (h : ReplicaMsg.heartbeat n1 = ReplicaMsg.heartbeat n2)
+  (P : (n : Nat) → Fin n → Prop) (idx : Fin n1)
+  (hP : P n1 idx) :
+  ∃ idx' : Fin n2, P n2 idx' := by
+    injection h with epoch_eq
+    subst epoch_eq
+    exact ⟨idx, hP⟩
+
+-- ============================================================================
+-- SUPPLEMENTAL DRILLS (3.3a – 3.3e): BACKWARD REDUCTION WITH `suffices`
+-- ============================================================================
+
+/-- DRILL 3.3a (`suffices` over a monotonic wrapper).
+Peel off `score` upfront with `suffices h : e1 ≤ e3 by exact hMono _ _ h`,
+leaving a clean arithmetic goal for `omega`. -/
+theorem suffices_epoch_chain (score : Nat → Nat) (e1 e2 e3 : Nat)
+    (hMono : ∀ a b, a ≤ b → score a ≤ score b)
+    (h1 : e1 + 3 ≤ e2) (h2 : e2 ≤ e3) :
+    score e1 ≤ score e3 := by
   sorry
 
+/-- DRILL 3.3b (`suffices` to reduce an opaque protocol predicate to arithmetic).
+Instead of carrying `QuorumOk (acks + 1)` in your head, immediately reduce it via
+`suffices h : total < 2 * (acks + 1) by exact hRule _ h`, then close with `omega`. -/
+theorem suffices_quorum_majority (QuorumOk : Nat → Prop) (acks total : Nat)
+    (hRule : ∀ k, total < 2 * k → QuorumOk k)
+    (hHalf : total ≤ 2 * acks) :
+    QuorumOk (acks + 1) := by
+  sorry
+
+/-- DRILL 3.3c (`suffices` to strip a negation goal `¬ Stale msgE`).
+When a rule already proves `¬ P` from a positive condition, `suffices` lets you
+drop the negation immediately and stay in positive arithmetic. -/
+theorem suffices_not_stale (Stale : Nat → Prop) (leaderEpoch msgE : Nat)
+    (hFresh : ∀ e, leaderEpoch ≤ e → ¬ Stale e)
+    (hDelta : leaderEpoch + 1 ≤ msgE) :
+    ¬ Stale msgE := by
+  sorry
+
+/-- DRILL 3.3d (`suffices` to isolate the one differing constructor field).
+Use `suffices he : e1 = e2 by rw [he]` to clear the `ReplicaMsg.append` wrapper
+in one line, leaving just `e1 = e2` for `omega`. -/
+theorem suffices_append_field {e1 e2 s p k : Nat}
+    (hSum : e1 + k = e2 + k) :
+    ReplicaMsg.append e1 s p = ReplicaMsg.append e2 s p := by
+  sorry
+
+/-- DRILL 3.3e (`suffices` in an LTS invariant proof).
+Pattern you will use constantly in `MetastableByDesign`: reduce `Safe s2` to
+`Inv s2` upfront (`suffices hInv2 : Inv s2 by exact hSafe s2 hInv2`), then walk
+the invariant forward from `s0` to `s1` to `s2`. -/
+theorem suffices_invariant_two_steps {State : Type}
+    (step : State → State → Prop) (Inv Safe : State → Prop)
+    {s0 s1 s2 : State}
+    (hPres : ∀ a b, Inv a → step a b → Inv b)
+    (hSafe : ∀ s, Inv s → Safe s)
+    (hInv0 : Inv s0) (h01 : step s0 s1) (h12 : step s1 s2) :
+    Safe s2 := by
+  sorry
+
+
+-- ============================================================================
+-- SUPPLEMENTAL DRILLS (3.6a – 3.6e): CONTEXT CLEANUP WITH `subst`
+-- ============================================================================
+
+/-- DRILL 3.6a (Step-by-step `subst` chain — watch the InfoView shrink).
+Notice `h3` has the free variable `d` on the RIGHT (`c + 1 = d`): `subst` handles
+both directions automatically. Run `subst h1`, `subst h2`, `subst h3` one at a time
+and watch `a`, `b`, and `d` disappear from context. -/
+theorem subst_chain_cleanup (P : Nat → Nat → Prop) {a b c d : Nat}
+    (h1 : a = b) (h2 : b = c + 1) (h3 : c + 1 = d)
+    (hP : P a d) : P d (c + 1) := by
+  sorry
+
+/-- DRILL 3.6b (Batch elimination with `subst_vars`).
+When context accumulates multiple variable equalities, `subst_vars` sweeps ALL of
+them out in a single line—no need to name `he`, `hs`, or `hp`. -/
+theorem subst_vars_batch (ValidLog : Nat → Nat → Nat → Nat → Prop)
+    {e1 e2 s1 s2 p1 p2 k : Nat}
+    (he : e1 = e2) (hs : s1 = s2 + k) (hp : p2 = p1)
+    (hOk : ValidLog e1 s1 p1 k) :
+    ValidLog e2 (s2 + k) p2 k := by
+  sorry
+
+/-- DRILL 3.6c (`subst` unblocks definitional reduction).
+After `subst hm`, `msgEpoch m` inside `hPos` becomes `msgEpoch (ReplicaMsg.append e s p)`,
+which reduces definitionally to `e` (try `dsimp [msgEpoch] at hPos` to see it, or close
+directly with `exact hPos`). -/
+theorem subst_unblocks_def {m : ReplicaMsg} {e s p : Nat}
+    (hm : m = ReplicaMsg.append e s p)
+    (hPos : 0 < msgEpoch m) :
+    0 < e := by
+  sorry
+
+/-- DRILL 3.6d (`subst` where `rw` fails — dependent `Fin` transport).
+TRY `rw [h1]` FIRST to see the `motive is not type correct` error: `idx` and `hVal`
+both depend on `n1`. Then replace it with `subst h1; subst h2`—`idx` is transported
+automatically to `Fin (k + 1)` with zero `Fin.cast` boilerplate. -/
+theorem subst_dependent_fin {n1 n2 k : Nat}
+    (slotVal : (n : Nat) → Fin n → Nat)
+    (h1 : n1 = n2) (h2 : n2 = k + 1)
+    (idx : Fin n1) (hVal : slotVal n1 idx = 42) :
+    ∃ j : Fin (k + 1), slotVal (k + 1) j = 42 := by
+  sorry
+
+/-- DRILL 3.6e (Combo — `subst` first to normalize, then `suffices` to reduce).
+Use `subst hm` and `subst hFloor` (or `subst_vars`) to expose `ReplicaMsg.append`
+and substitute `floor` inside `he`, then use `suffices h : 10 ≤ e by ...` to hand
+off the final bound to `omega`. -/
+theorem subst_and_suffices_combo
+    (Accepted : ReplicaMsg → Prop)
+    (hRule : ∀ e s p, 10 ≤ e → Accepted (ReplicaMsg.append e s p))
+    {m : ReplicaMsg} {e s p floor : Nat}
+    (hm : m = ReplicaMsg.append e s p)
+    (hFloor : floor = 10)
+    (he : floor + 2 ≤ e) :
+    Accepted m := by
+  sorry
 
 -- ============================================================================
 -- PART 5: THE `Prop` VS `Type` FIREWALL, `Subtype` & BOUNDED WITNESS SEARCH (5.1 – 5.14)
