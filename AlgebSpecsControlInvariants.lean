@@ -187,20 +187,19 @@ def getMiniBone? (i : Nat) : Option BoneSpec := miniRig[i]?
 theorem miniRig_count_and_dofs :
     miniRig.length = 6 ∧
     miniRig.foldl (fun acc b => acc + b.actuatedDofs) 0 = 11 := by
-  sorry
+  constructor <;> rfl
 
 /-- EXERCISE 2.2: Kernel-check total rig mass equals 25,500 g (25.5 kg). -/
 theorem miniRig_total_mass :
-    miniRig.foldl (fun acc b => acc + b.massMilliKg) 0 = 25500 := by
-  sorry
+  miniRig.foldl (fun acc b => acc + b.massMilliKg) 0 = 25500 := by
+    rfl
 
 /-- EXERCISE 2.3: Kernel-check acyclic topological sort: every non-root bone has `parent < idx`. -/
 theorem miniRig_acyclic_topo :
-    miniRig.all (fun b =>
-      match b.parentIdx with
-      | none => b.idx == 0
-      | some p => p < b.idx) = true := by
-  sorry
+  miniRig.all (fun b =>
+    match b.parentIdx with
+    | none => b.idx == 0
+    | some p => p < b.idx) = true := by rfl
 
 /-- EXERCISE 2.4: Kernel-check L/R mirror involution: `mirror(mirror(b)) = b`, flipped side,
 same role, same mass, and same joint limits. -/
@@ -214,15 +213,14 @@ theorem miniRig_mirror_involution :
         m.role == b.role &&
         m.massMilliKg == b.massMilliKg &&
         m.upperXDeg == b.upperXDeg &&
-        m.lowerXDeg == b.lowerXDeg) = true := by
-  sorry
+        m.lowerXDeg == b.lowerXDeg) = true := by rfl
 
 /-- EXERCISE 2.5: Under Godot's 6DOF sign convention (`anat = [-upperXDeg, -lowerXDeg]`),
 prove every `.lowerLeg` (knee) forbids hyperextension (`-lowerXDeg ≤ 2`) and allows ≥ 85° flexion. -/
 theorem miniRig_knee_no_hyperext :
     (miniRig.filter (fun b => b.role == .lowerLeg)).all (fun b =>
       (-b.lowerXDeg ≤ 2) && (-b.upperXDeg ≤ -85)) = true := by
-  sorry
+  rfl
 
 /-- 4-quadrant phase tile-coding indicator (`PoseMimicSpec/PhaseAndMdp.lean`). -/
 def oneHot4 (q i : Fin 4) : Rat :=
@@ -230,33 +228,44 @@ def oneHot4 (q i : Fin 4) : Rat :=
 
 /-- EXERCISE 2.6: Partition of unity — the 4 one-hot phase channels sum to `1`. -/
 theorem oneHot4_sum_one (q : Fin 4) :
-    oneHot4 q ⟨0, by decide⟩ + oneHot4 q ⟨1, by decide⟩ +
-    oneHot4 q ⟨2, by decide⟩ + oneHot4 q ⟨3, by decide⟩ = 1 := by
-  sorry
+  oneHot4 q ⟨0, by decide⟩ + oneHot4 q ⟨1, by decide⟩ +
+  oneHot4 q ⟨2, by decide⟩ + oneHot4 q ⟨3, by decide⟩ = 1 := by
+    match q with
+    | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ =>
+      simp only [oneHot4, Fin.zero_eta, Fin.isValue, Fin.reduceFinMk, Fin.reduceEq, ↓reduceIte, Fin.mk_one]
+      grind only
 
 /-- EXERCISE 2.7: Pairwise orthogonality of distinct phase channels. -/
 theorem oneHot4_orthogonal (q i j : Fin 4) (hne : i ≠ j) :
     oneHot4 q i * oneHot4 q j = 0 := by
-  sorry
+  match q with
+    | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ =>
+      simp only [Fin.reduceFinMk, Fin.isValue]
+      match i with
+        | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ =>
+          grind only [oneHot4]
 
 /-- EXERCISE 2.8: Bilinear phase outer product `Φ(q) ⊗ x` preserves squared L2 norm `x²`. -/
 theorem bilinear_norm_preserving (q : Fin 4) (x : Rat) :
-    let b0 := oneHot4 q ⟨0, by decide⟩ * x
-    let b1 := oneHot4 q ⟨1, by decide⟩ * x
-    let b2 := oneHot4 q ⟨2, by decide⟩ * x
-    let b3 := oneHot4 q ⟨3, by decide⟩ * x
-    b0 * b0 + b1 * b1 + b2 * b2 + b3 * b3 = x * x := by
-  sorry
+  let b0 := oneHot4 q ⟨0, by decide⟩ * x
+  let b1 := oneHot4 q ⟨1, by decide⟩ * x
+  let b2 := oneHot4 q ⟨2, by decide⟩ * x
+  let b3 := oneHot4 q ⟨3, by decide⟩ * x
+  b0 * b0 + b1 * b1 + b2 * b2 + b3 * b3 = x * x := by
+    match q with
+      | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ =>
+        simp only [Fin.reduceFinMk, Fin.zero_eta, Fin.isValue, Fin.mk_one]
+        grind only [=oneHot4]
 
 /-- EXERCISE 2.9: Concrete counterexample showing why `VecNormalize` destroys one-hot phase
 separation in early episodes when Phase 0 has mean `μ₀ = 1` and unvisited Phase 1 has `μ₁ = 0`. -/
 theorem vecnorm_destroys_phase_separation :
-    let x0 : Int := 1
-    let x1 : Int := 0
-    let mu0 : Int := 1
-    let mu1 : Int := 0
-    (x0 > x1) ∧ (x0 - mu0 = x1 - mu1) := by
-  sorry
+  let x0 : Int := 1
+  let x1 : Int := 0
+  let mu0 : Int := 1
+  let mu1 : Int := 0
+  (x0 > x1) ∧ (x0 - mu0 = x1 - mu1) := by
+    constructor <;> omega
 
 inductive StepOutcome where
   | running | physicalFall | timeLimitTruncated
@@ -271,10 +280,13 @@ def bellmanTarget (outcome : StepOutcome) (r gamma vNext : Rat) : Rat :=
 /-- EXERCISE 2.10: Conflating `timeLimitTruncated` with `physicalFall` introduces a strictly
 nonzero Bellman bias whenever `γ > 0` and `V(s_next) > 0`. -/
 theorem truncation_differs_from_fall (r gamma vNext : Rat)
-    (hg : 0 < gamma) (hv : 0 < vNext) :
-    bellmanTarget .physicalFall r gamma vNext <
-    bellmanTarget .timeLimitTruncated r gamma vNext := by
-  sorry
+  (hg : 0 < gamma) (hv : 0 < vNext) :
+  bellmanTarget .physicalFall r gamma vNext <
+  bellmanTarget .timeLimitTruncated r gamma vNext := by
+    simp [bellmanTarget]
+    suffices h: gamma * vNext > 0 by
+      grind only
+    exact mul_pos_q hg hv
 
 structure StepPacket (Obs : Type) where
   nextObs     : Obs
