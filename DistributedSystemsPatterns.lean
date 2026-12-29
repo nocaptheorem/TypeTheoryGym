@@ -29,29 +29,44 @@ def updateNode {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v
 @[simp]
 theorem updateNode_self {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v : S) :
   updateNode m p v p = v := by
-    sorry
+    unfold updateNode
+    by_cases p = p <;> simp only [↓reduceIte]
 
 /-- EXERCISE 1.2: Read-over-write at a different node (`ne`). -/
-theorem updateNode_ne {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) {p q : Pid} (v : S)
-    (hne : q ≠ p) :
-    updateNode m p v q = m q := by
-  sorry
+theorem updateNode_ne {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) {p q : Pid} (v : S) (hne : q ≠ p) : updateNode m p v q = m q := by
+  unfold updateNode
+  simp only [hne, ↓reduceIte]
 
 /-- EXERCISE 1.3: Writing back the node's current value is a no-op. -/
 theorem updateNode_same {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) :
-    updateNode m p (m p) = m := by
-  sorry
+  updateNode m p (m p) = m := by
+    unfold updateNode
+    funext q
+    by_cases h: q = p <;> simp only [h, ↓reduceIte]
 
 /-- EXERCISE 1.4: Shadowing — a second write to the same node completely overwrites the first. -/
-theorem updateNode_overwrite {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v1 v2 : S) :
-    updateNode (updateNode m p v1) p v2 = updateNode m p v2 := by
-  sorry
+theorem updateNode_overwrite {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v1 v2 : S) : updateNode (updateNode m p v1) p v2 = updateNode m p v2 := by
+   unfold updateNode
+   funext q
+   by_cases h: q = p <;> simp only [h, ↓reduceIte]
 
 /-- EXERCISE 1.5: Commutativity of writes to distinct nodes (`p1 ≠ p2`). -/
 theorem updateNode_comm {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
-    {p1 p2 : Pid} (hne : p1 ≠ p2) (v1 v2 : S) :
-    updateNode (updateNode m p1 v1) p2 v2 = updateNode (updateNode m p2 v2) p1 v1 := by
-  sorry
+  {p1 p2 : Pid} (hne : p1 ≠ p2) (v1 v2 : S) :
+  updateNode (updateNode m p1 v1) p2 v2 = updateNode (updateNode m p2 v2) p1 v1 := by
+    unfold updateNode
+    funext q
+    by_cases h1: q = p2
+    · simp only [h1, ↓reduceIte, right_eq_ite_iff]
+      by_cases h2: q = p1
+      · suffices h: p1 = p2 by
+          contradiction
+        grind only
+      · intro h1
+        suffices h: p1 = p2 by
+          contradiction
+        grind only
+    · simp only [h1, ↓reduceIte]
 
 /-- Apply a batch of `(Pid, S)` updates left-to-right. -/
 def updateBatch {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) : List (Pid × S) → NodeMap Pid S
