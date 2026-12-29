@@ -9,28 +9,52 @@ namespace AlgebraicSpecsControlInvariants
 Hint: `by_cases h : 0 ≤ x` and `Rat.mul_nonneg`. -/
 @[grind .]
 theorem sq_nonneg (x : Rat) : 0 ≤ x * x := by
-  sorry
+  by_cases h : 0 ≤ x
+  · refine Rat.mul_nonneg ?_ ?_
+    · assumption
+    · assumption
+  · have _ : 0 > x := by grind only
+    have hn : 0 < -x := by grind only
+    have _ : 0 < (-x) * (-x) := by exact (Rat.mul_pos_iff_of_pos_left hn).mpr hn
+    grind only
 
 /-- EXERCISE 1.2: A rational square is zero iff its base is zero. -/
 theorem sq_eq_zero_iff (x : Rat) : x * x = 0 ↔ x = 0 := by
-  sorry
+  constructor <;> intro h <;> grind only
 
 /-- EXERCISE 1.3: The square of any nonzero rational is strictly positive. -/
 theorem sq_pos_of_ne_zero {x : Rat} (hx : x ≠ 0) : 0 < x * x := by
-  sorry
+ have h : x > 0 ∨ x < 0 := by grind only
+ rcases h with h1 | h2
+ · exact (Rat.mul_pos_iff_of_pos_left h1).mpr h1
+ · suffices h : 0 ≤ x * x by
+     by_cases h1: 0 = x * x <;> grind only
+   apply sq_nonneg
 
 /-- EXERCISE 1.4: Sum of two rational squares vanishes iff both terms vanish. -/
 theorem sum_sq2_eq_zero_iff (x y : Rat) :
-    x * x + y * y = 0 ↔ x = 0 ∧ y = 0 := by
-  sorry
+  x * x + y * y = 0 ↔ x = 0 ∧ y = 0 := by
+    constructor
+    · intro h
+      by_cases h1 : x = 0
+      · refine ⟨h1, ?_⟩
+        grind only
+      · have hx2 : 0 < x * x := sq_pos_of_ne_zero h1
+        have hy2 : 0 ≤ y * y := by grind only [sq_nonneg]
+        grind only
+    · intro ⟨hl, hr⟩
+      rw [hl, hr]
+      grind only
 
 /-- EXERCISE 1.5: Product of strictly positive rationals is strictly positive. -/
 theorem mul_pos_q {a b : Rat} (ha : 0 < a) (hb : 0 < b) : 0 < a * b := by
-  sorry
+  exact (Rat.mul_pos_iff_of_pos_left ha).mpr hb
 
 /-- EXERCISE 1.6: Quotient of strictly positive rationals is strictly positive. -/
 theorem div_pos_q {a b : Rat} (ha : 0 < a) (hb : 0 < b) : 0 < a / b := by
-  sorry
+  refine (Rat.lt_div_iff' hb).mpr ?_
+  · simp only [Rat.mul_zero]
+    assumption
 
 theorem div_nonneg_q {a b : Rat} (ha : 0 ≤ a) (hb : 0 < b) : 0 ≤ a / b := by
   by_cases ha0 : a = 0
@@ -44,38 +68,77 @@ def absQ (x : Rat) : Rat :=
 /-- EXERCISE 1.7: Rational absolute value is always non-negative. -/
 @[grind .]
 theorem absQ_nonneg (x : Rat) : 0 ≤ absQ x := by
-  sorry
+  unfold absQ
+  by_cases h: x < 0 <;> simp [h] <;> grind only
 
 /-- EXERCISE 1.8: `|x| ≤ b ↔ -b ≤ x ∧ x ≤ b`. -/
 theorem absQ_le_iff (x b : Rat) : absQ x ≤ b ↔ -b ≤ x ∧ x ≤ b := by
-  sorry
+  unfold absQ
+  grind only
 
 /-- EXERCISE 1.9: Triangle inequality for `absQ`. -/
 theorem absQ_add_le (x y : Rat) : absQ (x + y) ≤ absQ x + absQ y := by
-  sorry
+  unfold absQ
+  grind only
 
 theorem absQ_sq (x : Rat) : absQ x * absQ x = x * x := by
   unfold absQ; split <;> grind
 
 /-- EXERCISE 1.10: If `0 ≤ b` and `x² ≤ b²`, then `|x| ≤ b`.
 Hint: Factor `(|x| - b)(|x| + b) = x² - b²`. -/
+theorem le_of_sq_le_sq {a b : Rat} (hb : 0 ≤ b) (h : a * a ≤ b * b) : a ≤ b := by
+  false_or_by_contra
+  rename_i hlt
+  have hpos : 0 < (a - b) * (a + b) := Rat.mul_pos (by grind) (by grind)
+  grind
+
 theorem absQ_le_of_sq_le_sq {x b : Rat} (hb : 0 ≤ b) (h : x * x ≤ b * b) :
     absQ x ≤ b := by
-  sorry
+  unfold absQ
+  by_cases h1 : x < 0
+  · simp only [h1, ↓reduceIte]
+    exact le_of_sq_le_sq hb (by grind)
+  · simp only [h1, ↓reduceIte]
+    exact le_of_sq_le_sq hb h
 
 def clampQ (x lo hi : Rat) : Rat :=
   if x < lo then lo else if hi < x then hi else x
 
 /-- EXERCISE 1.11: Clamping guarantees output within `[lo, hi]` whenever `lo ≤ hi`. -/
 theorem clampQ_bounds (x : Rat) {lo hi : Rat} (h : lo ≤ hi) :
-    lo ≤ clampQ x lo hi ∧ clampQ x lo hi ≤ hi := by
-  sorry
+  lo ≤ clampQ x lo hi ∧ clampQ x lo hi ≤ hi := by
+    unfold clampQ
+    constructor
+    · by_cases h : x < lo
+      · simp only [h, ↓reduceIte, Std.le_refl]
+      · simp [h]
+        by_cases h2: hi < x
+        · simp only [h2, ↓reduceIte]
+          have h3 : x ≥ lo := by grind only
+          omega
+        · simp only [h2, ↓reduceIte]
+          have h3: hi ≥ x := by grind only
+          grind only
+    · by_cases h1 : x < lo
+      · simp only [h1, ↓reduceIte]
+        assumption
+      · simp only [h1, ↓reduceIte]
+        by_cases h2: hi < x
+        · simp only [h2, ↓reduceIte, Std.le_refl]
+        · simp [h2]
+          grind only
 
 /-- EXERCISE 1.12: Inside `[lo, hi]`, clamping is the identity; above `hi`, it saturates at `hi`. -/
 theorem clampQ_eq_self_and_hi {x lo hi : Rat} (h : lo ≤ hi) :
-    (lo ≤ x → x ≤ hi → clampQ x lo hi = x) ∧
-    (hi ≤ x → clampQ x lo hi = hi) := by
-  sorry
+  (lo ≤ x → x ≤ hi → clampQ x lo hi = x) ∧
+  (hi ≤ x → clampQ x lo hi = hi) := by
+    constructor
+    · intro h1 h2
+      unfold clampQ
+      grind only
+    · intro h1
+      unfold clampQ
+      grind only
 
 -- ============================================================================
 -- PART 2: CERTIFIED FIXED-POINT SPECS, `Fin 4` PHASE TILES & MDP CONTRACTS
