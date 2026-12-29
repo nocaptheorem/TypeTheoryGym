@@ -592,49 +592,62 @@ theorem cases_dependent_fin {n1 n2 : Nat}
 Peel off `score` upfront with `suffices h : e1 ≤ e3 by exact hMono _ _ h`,
 leaving a clean arithmetic goal for `omega`. -/
 theorem suffices_epoch_chain (score : Nat → Nat) (e1 e2 e3 : Nat)
-    (hMono : ∀ a b, a ≤ b → score a ≤ score b)
-    (h1 : e1 + 3 ≤ e2) (h2 : e2 ≤ e3) :
-    score e1 ≤ score e3 := by
-  sorry
+  (hMono : ∀ a b, a ≤ b → score a ≤ score b)
+  (h1 : e1 + 3 ≤ e2) (h2 : e2 ≤ e3) :
+  score e1 ≤ score e3 := by
+    suffices h1 : e1 ≤ e2 by
+      suffices h2 : e1 ≤ e3 by
+        apply hMono
+        · assumption
+      omega
+    omega
 
 /-- DRILL 3.3b (`suffices` to reduce an opaque protocol predicate to arithmetic).
 Instead of carrying `QuorumOk (acks + 1)` in your head, immediately reduce it via
 `suffices h : total < 2 * (acks + 1) by exact hRule _ h`, then close with `omega`. -/
 theorem suffices_quorum_majority (QuorumOk : Nat → Prop) (acks total : Nat)
-    (hRule : ∀ k, total < 2 * k → QuorumOk k)
-    (hHalf : total ≤ 2 * acks) :
-    QuorumOk (acks + 1) := by
-  sorry
+  (hRule : ∀ k, total < 2 * k → QuorumOk k)
+  (hHalf : total ≤ 2 * acks) :
+  QuorumOk (acks + 1) := by
+    apply hRule
+    · omega
 
 /-- DRILL 3.3c (`suffices` to strip a negation goal `¬ Stale msgE`).
 When a rule already proves `¬ P` from a positive condition, `suffices` lets you
 drop the negation immediately and stay in positive arithmetic. -/
 theorem suffices_not_stale (Stale : Nat → Prop) (leaderEpoch msgE : Nat)
-    (hFresh : ∀ e, leaderEpoch ≤ e → ¬ Stale e)
-    (hDelta : leaderEpoch + 1 ≤ msgE) :
-    ¬ Stale msgE := by
-  sorry
+  (hFresh : ∀ e, leaderEpoch ≤ e → ¬ Stale e)
+  (hDelta : leaderEpoch + 1 ≤ msgE) :
+  ¬ Stale msgE := by
+    apply hFresh
+    · omega
 
 /-- DRILL 3.3d (`suffices` to isolate the one differing constructor field).
 Use `suffices he : e1 = e2 by rw [he]` to clear the `ReplicaMsg.append` wrapper
 in one line, leaving just `e1 = e2` for `omega`. -/
 theorem suffices_append_field {e1 e2 s p k : Nat}
-    (hSum : e1 + k = e2 + k) :
-    ReplicaMsg.append e1 s p = ReplicaMsg.append e2 s p := by
-  sorry
+  (hSum : e1 + k = e2 + k) :
+  ReplicaMsg.append e1 s p = ReplicaMsg.append e2 s p := by
+  suffices h : e1 = e2 by
+    subst h
+    rfl
+  omega
 
 /-- DRILL 3.3e (`suffices` in an LTS invariant proof).
 Pattern you will use constantly in `MetastableByDesign`: reduce `Safe s2` to
 `Inv s2` upfront (`suffices hInv2 : Inv s2 by exact hSafe s2 hInv2`), then walk
 the invariant forward from `s0` to `s1` to `s2`. -/
 theorem suffices_invariant_two_steps {State : Type}
-    (step : State → State → Prop) (Inv Safe : State → Prop)
-    {s0 s1 s2 : State}
-    (hPres : ∀ a b, Inv a → step a b → Inv b)
-    (hSafe : ∀ s, Inv s → Safe s)
-    (hInv0 : Inv s0) (h01 : step s0 s1) (h12 : step s1 s2) :
-    Safe s2 := by
-  sorry
+  (step : State → State → Prop) (Inv Safe : State → Prop)
+  {s0 s1 s2 : State}
+  (hPres : ∀ a b, Inv a → step a b → Inv b)
+  (hSafe : ∀ s, Inv s → Safe s)
+  (hInv0 : Inv s0) (h01 : step s0 s1) (h12 : step s1 s2) :
+  Safe s2 := by
+    apply hSafe
+    · suffices h: Inv s1 by
+        exact hPres s1 s2 h h12
+      exact hPres s0 s1 hInv0 h01
 
 
 -- ============================================================================
@@ -648,7 +661,8 @@ and watch `a`, `b`, and `d` disappear from context. -/
 theorem subst_chain_cleanup (P : Nat → Nat → Prop) {a b c d : Nat}
     (h1 : a = b) (h2 : b = c + 1) (h3 : c + 1 = d)
     (hP : P a d) : P d (c + 1) := by
-  sorry
+  subst h1 h2 h3
+  assumption
 
 /-- DRILL 3.6b (Batch elimination with `subst_vars`).
 When context accumulates multiple variable equalities, `subst_vars` sweeps ALL of
@@ -658,7 +672,8 @@ theorem subst_vars_batch (ValidLog : Nat → Nat → Nat → Nat → Prop)
     (he : e1 = e2) (hs : s1 = s2 + k) (hp : p2 = p1)
     (hOk : ValidLog e1 s1 p1 k) :
     ValidLog e2 (s2 + k) p2 k := by
-  sorry
+  subst he hs hp
+  assumption
 
 /-- DRILL 3.6c (`subst` unblocks definitional reduction).
 After `subst hm`, `msgEpoch m` inside `hPos` becomes `msgEpoch (ReplicaMsg.append e s p)`,
@@ -668,7 +683,9 @@ theorem subst_unblocks_def {m : ReplicaMsg} {e s p : Nat}
     (hm : m = ReplicaMsg.append e s p)
     (hPos : 0 < msgEpoch m) :
     0 < e := by
-  sorry
+  subst hm
+  simp only [msgEpoch] at hPos
+  assumption
 
 /-- DRILL 3.6d (`subst` where `rw` fails — dependent `Fin` transport).
 TRY `rw [h1]` FIRST to see the `motive is not type correct` error: `idx` and `hVal`
@@ -679,7 +696,9 @@ theorem subst_dependent_fin {n1 n2 k : Nat}
     (h1 : n1 = n2) (h2 : n2 = k + 1)
     (idx : Fin n1) (hVal : slotVal n1 idx = 42) :
     ∃ j : Fin (k + 1), slotVal (k + 1) j = 42 := by
-  sorry
+  subst h1 h2
+  refine ⟨idx, ?_⟩
+  assumption
 
 /-- DRILL 3.6e (Combo — `subst` first to normalize, then `suffices` to reduce).
 Use `subst hm` and `subst hFloor` (or `subst_vars`) to expose `ReplicaMsg.append`
@@ -693,7 +712,9 @@ theorem subst_and_suffices_combo
     (hFloor : floor = 10)
     (he : floor + 2 ≤ e) :
     Accepted m := by
-  sorry
+  subst hm hFloor
+  apply hRule
+  · omega
 
 -- ============================================================================
 -- PART 5: THE `Prop` VS `Type` FIREWALL, `Subtype` & BOUNDED WITNESS SEARCH (5.1 – 5.14)
