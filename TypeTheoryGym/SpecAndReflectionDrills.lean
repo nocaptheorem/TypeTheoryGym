@@ -1903,4 +1903,3 @@ theorem minimalFencingEpochForZombie_eq (zombieEpoch : Nat) :
   sorry
 
 end SpecAndReflectionDrills
-```[cite: 1]

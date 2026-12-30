@@ -1,5 +1,9 @@
 import Mathlib.Tactic
 
+set_option linter.style.header false
+set_option linter.style.whitespace false
+set_option linter.style.longLine false
+
 namespace AlgebraicSpecsControlInvariants
 
 -- ============================================================================
@@ -285,7 +289,7 @@ theorem truncation_differs_from_fall (r gamma vNext : Rat)
   (hg : 0 < gamma) (hv : 0 < vNext) :
   bellmanTarget .physicalFall r gamma vNext <
   bellmanTarget .timeLimitTruncated r gamma vNext := by
-    simp [bellmanTarget]
+    dsimp only [bellmanTarget]
     suffices h: gamma * vNext > 0 by
       grind only
     exact mul_pos_q hg hv
@@ -351,7 +355,7 @@ theorem normSq_eq_zero_iff (v : Vec3) : v.normSq = 0 ↔ v = 0 := by
     · exact (sq_eq_zero_iff v.x).mp hx0
     · exact (sq_eq_zero_iff v.y).mp hy0
     · exact (sq_eq_zero_iff v.z).mp hz0
-  · intro h; subst h; simp; grind
+  · intro h; subst h; simp;
 end Vec3
 
 /-- Trig-free exact planar angle `(c, s) = (cos θ, sin θ)` on `S¹`. -/
