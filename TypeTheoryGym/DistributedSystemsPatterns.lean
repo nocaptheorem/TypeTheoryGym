@@ -82,13 +82,30 @@ theorem updateBatch_append {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
   | nil =>
     simp only [List.nil_append, updateBatch]
   | cons head tail ih =>
-    exact ih (updateNode m head.fst head.snd)
+    let m' := updateNode m head.fst head.snd
+    exact ih (m')
 
 /-- EXERCISE 1.7: Frame lemma — if node `q` does not appear as a target in `ops`, its state is unchanged. -/
 theorem updateBatch_preserves_untouched {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
-    (ops : List (Pid × S)) (q : Pid) (hNotIn : ∀ p v, (p, v) ∈ ops → q ≠ p) :
-    updateBatch m ops q = m q := by
-  sorry
+    (ops : List (Pid × S)) (q : Pid) (hNotIn : ∀ p v, (p, v) ∈ ops → q ≠ p) : updateBatch m ops q = m q := by
+  -- have hNotIn' := hNotIn  p s (List.Mem.head l)
+  induction ops generalizing m with
+  | nil  =>
+    simp only [updateBatch]
+  | cons head tail ih =>
+    have hNotIn' := hNotIn (head.fst) (head.snd) (List.Mem.head tail)
+    have h: ∀ (p : Pid) (v : S), (p, v) ∈ tail → q ≠ p := by
+          intro p v h
+          apply hNotIn (v := v)
+          · exact List.mem_cons_of_mem head h
+
+    have ih'    := ih (updateNode m head.fst head.snd) h
+    unfold updateBatch
+    rw [ih']
+    unfold updateNode
+    split
+    · contradiction
+    · rfl
 
 /-- EXERCISE 1.8: Last-write-wins — appending `(p, v)` at the end of a batch sets `p` to `v`. -/
 theorem updateBatch_snoc_self {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
