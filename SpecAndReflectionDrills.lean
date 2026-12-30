@@ -763,74 +763,120 @@ def findBoundedWitness (P : Nat → Prop) [DecidablePred P] :
       if hb : P (b + 1) then some ⟨b + 1, ⟨by omega, hb⟩⟩ else none
 
 /-- EXERCISE 5.1: Kernel proof irrelevance (`proof_irrel_prop`). -/
-theorem proof_irrel_prop {P : Prop} (h1 h2 : P) : h1 = h2 :=
-  sorry
+theorem proof_irrel_prop {P : Prop} (h1 h2 : P) : h1 = h2 := rfl
 
 /-- EXERCISE 5.2: Zero-transport `Subtype` equality (`subtype_eq_iff_val`).
 `Subtype.ext` requires ZERO casts! -/
 theorem subtype_eq_iff_val {α : Type} {P : α → Prop}
     (u v : { x : α // P x }) : u = v ↔ u.val = v.val := by
-  sorry
+  constructor
+  · intro h
+    subst h
+    rfl
+  · intro h
+    grind only
 
 /-- EXERCISE 5.3: `Subtype.val` is injective (`subtype_val_injective`). -/
 theorem subtype_val_injective {α : Type} {P : α → Prop}
-    {u v : { x : α // P x }} (h : u.val = v.val) : u = v :=
-  sorry
+  {u v : { x : α // P x }} (h : u.val = v.val) : u = v := (subtype_eq_iff_val u v).mpr h
 
 /-- EXERCISE 5.4: Below capacity, `incClamped` increments `.val` by `1` (`incClamped_val_lt`). -/
 theorem incClamped_val_lt {cap : Nat} (c : BoundedCounter cap) (hlt : c.val < cap) :
     (incClamped c).val = c.val + 1 := by
-  sorry
+  simp only [incClamped]
+  by_cases h: c.val + 1 ≤ cap <;> simp [h]
+  · omega
 
 /-- EXERCISE 5.5: At capacity, `incClamped` is an exact identity (`incClamped_at_cap`). -/
 theorem incClamped_at_cap {cap : Nat} (c : BoundedCounter cap) (heq : c.val = cap) :
-    incClamped c = c := by
-  sorry
+  incClamped c = c := by
+    grind only [incClamped]
 
 /-- EXERCISE 5.6: `decCounter` cancels `incClamped` below capacity (`dec_incClamped_cancel`). -/
 theorem dec_incClamped_cancel {cap : Nat} (c : BoundedCounter cap) (hlt : c.val < cap) :
     decCounter (incClamped c) = c := by
-  sorry
+  grind only [decCounter, incClamped]
 
 /-- EXERCISE 5.7: Monotonicity of `incClamped` (`incClamped_mono`). -/
 theorem incClamped_mono {cap : Nat} (c₁ c₂ : BoundedCounter cap)
     (hle : c₁.val ≤ c₂.val) : (incClamped c₁).val ≤ (incClamped c₂).val := by
-  sorry
+  grind only [incClamped]
 
 /-- EXERCISE 5.8: `advanceWALCommit` is monotonically non-decreasing (`advanceWALCommit_mono`). -/
 theorem advanceWALCommit_mono (w : ValidWALBounds) (k : Nat) :
     w.val.commitIdx ≤ (advanceWALCommit w k).val.commitIdx ∧
     (advanceWALCommit w k).val.logLen = w.val.logLen := by
-  sorry
+  grind only [advanceWALCommit]
 
 /-- EXERCISE 5.9: `advanceWALCommit` is idempotent (`advanceWALCommit_idem`).
 Advancing the commit watermark to `k` twice equals advancing to `k` once! -/
 theorem advanceWALCommit_idem (w : ValidWALBounds) (k : Nat) :
     advanceWALCommit (advanceWALCommit w k) k = advanceWALCommit w k := by
-  sorry
+  grind only [advanceWALCommit]
 
 /-- EXERCISE 5.10: Crossing the firewall downward `Type → Prop` (`exists_of_subtype` & `nonempty_iff`). -/
 theorem subtype_to_prop_bridges {α : Type} {P : α → Prop} :
     ((s : { x : α // P x }) → ∃ x, P x) ∧
     (Nonempty { x : α // P x } ↔ ∃ x, P x) := by
-  sorry
+  constructor
+  · intro s
+    exact ⟨s.val, s.property⟩
+  · constructor
+    <;> intro ⟨x, hpx⟩
+    <;> exact ⟨x, hpx⟩
 
 /-- EXERCISE 5.11: Constructive witness extraction on `Fin 2` (`extractFin2Witness`).
 THE FIREWALL IN ACTION: `h : ∃ i : Fin 2, P i` is in `Prop`, while the return type
 `{ i : Fin 2 // P i }` is in `Type`! Branch on `if h0 : P ⟨0, by omega⟩` in `Type`,
 and unpack `h` ONLY inside the `Prop` proof slot of the `else` branch! -/
 def extractFin2Witness {P : Fin 2 → Prop} [DecidablePred P]
-    (h : ∃ i : Fin 2, P i) : { i : Fin 2 // P i } :=
-  sorry
+    (h : ∃ i : Fin 2, P i) : { i : Fin 2 // P i } := by
+  by_cases h0 : P 0
+  · exact ⟨0, h0⟩
+  · refine ⟨1, ?_⟩
+    rcases h with ⟨⟨i, ip⟩ , hi⟩
+    grind only
 
 /-- EXERCISE 5.12: `findBoundedWitness` returns the MINIMUM witness `≤ bound` (`findBoundedWitness_minimal`).
 Prove by induction on `bound` that if `findBoundedWitness P bound = some w`, then
 for every `m < w.val`, `¬P m`! -/
 theorem findBoundedWitness_minimal {P : Nat → Prop} [DecidablePred P] :
-    ∀ (bound : Nat) (w : { n : Nat // n ≤ bound ∧ P n }),
-      findBoundedWitness P bound = some w →
-      ∀ m, m < w.val → ¬P m := by
-  sorry
+  ∀ (bound : Nat) (w : { n : Nat // n ≤ bound ∧ P n }),
+    findBoundedWitness P bound = some w →
+    ∀ m, m < w.val → ¬P m := by
+      intro bound w hfind m hm
+      suffices ∀ (bound : Nat), (∀ (w : { n : Nat // n ≤ bound ∧ P n }), findBoundedWitness P bound = some w → ∀ m, m < w.val → ¬P m) ∧ (findBoundedWitness P bound = none → ∀ m, m ≤ bound → ¬P m) by
+        exact (this bound).1 w hfind m hm
+      intro b
+      induction b with
+      | zero   =>
+        grind only [findBoundedWitness]
+      | succ n ih =>
+        constructor
+        · intro w' hfind' m' hm'
+          simp [findBoundedWitness] at hfind'
+          cases hprev : findBoundedWitness P n with
+                | some w0 =>
+                  simp [hprev] at hfind'
+                  subst hfind'
+                  exact ih.1 w0 hprev m' hm'
+                | none =>
+                  simp [hprev] at hfind'
+                  rcases hfind' with ⟨_, rfl⟩
+                  exact ih.2 hprev m' (by grind only)
+        · -- `none` case for `n + 1`
+          intro hnone m' hm'
+          simp [findBoundedWitness] at hnone
+          cases hprev : findBoundedWitness P n with
+          | some w0 => simp [hprev] at hnone
+          | none =>
+            simp [hprev] at hnone
+            by_cases hmn : m' ≤ n
+            · exact ih.2 hprev m' hmn
+            · have : m' = n + 1 := by omega
+              subst this
+              exact hnone
+            · -- redo this one !
 
 /-- EXERCISE 5.13: Completeness of `findBoundedWitness` (`findBoundedWitness_isSome_of_exists`). -/
 theorem findBoundedWitness_isSome_of_exists {P : Nat → Prop} [DecidablePred P]
