@@ -1,3 +1,5 @@
+import Mathlib.Tactic
+
 namespace AlgebraicSpecsControlInvariants
 
 -- ============================================================================
@@ -305,7 +307,7 @@ contract whenever `obsTerminal ≠ obsAfterReset`. -/
 theorem legacy_sync_violates_reset_contract {Obs : Type}
     (obsAfterReset obsTerminal : Obs) (_hne : obsTerminal ≠ obsAfterReset) :
     ¬ validStepPacket ⟨obsTerminal, none, true, false⟩ obsAfterReset obsTerminal := by
-  sorry
+  grind only [validStepPacket]
 
 -- ============================================================================
 -- PART 3: UNREPRESENTABLE STATES — `UnitCircle` (S¹), `Vec3`, `Quat` & `UnitQuat` (S³)
@@ -371,12 +373,13 @@ end UnitCircle
 
 /-- EXERCISE 3.1: Every point on `S¹` has `c² ≤ 1`. -/
 theorem unitCircle_cos_sq_le_one (a : UnitCircle) : a.c * a.c ≤ 1 := by
-  sorry
+  nlinarith
 
 /-- EXERCISE 3.2: Any nonzero tilt (`sin θ ≠ 0`) strictly reduces cosine (`cos θ < 1`). -/
 theorem unitCircle_cos_lt_one_of_sin_ne_zero (tilt : UnitCircle) (hs : tilt.s ≠ 0) :
     tilt.c < 1 := by
   sorry
+  simp only [↓reduceIte, reduceCtorEq, and_false, not_false_eq_true]
 
 /-- EXERCISE 3.3: Adding an angle and its negation on `S¹` returns `UnitCircle.zero`. -/
 theorem unitCircle_add_neg_eq_zero (a : UnitCircle) :
