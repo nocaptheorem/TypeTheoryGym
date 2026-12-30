@@ -78,7 +78,11 @@ Hint: `induction ops1 generalizing m`. -/
 theorem updateBatch_append {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
     (ops1 ops2 : List (Pid × S)) :
     updateBatch m (ops1 ++ ops2) = updateBatch (updateBatch m ops1) ops2 := by
-  sorry
+  induction ops1 generalizing m with
+  | nil =>
+    simp only [List.nil_append, updateBatch]
+  | cons head tail ih =>
+    exact ih (updateNode m head.fst head.snd)
 
 /-- EXERCISE 1.7: Frame lemma — if node `q` does not appear as a target in `ops`, its state is unchanged. -/
 theorem updateBatch_preserves_untouched {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
