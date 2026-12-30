@@ -107,6 +107,72 @@ theorem updateBatch_preserves_untouched {Pid S : Type} [DecidableEq Pid] (m : No
     · contradiction
     · rfl
 
+/-!
+### FIELD NOTES — Tail-Recursive State Transitions (`foldl` / Accumulator Pattern)
+
+Functions like `updateBatch` and `addMsgs` mutate their accumulator on the way **down**
+(`f state (x :: xs) = f (step state x) xs`), unlike standard `foldr` recursion.
+
+**4-Point Pre-Flight Checklist:**
+1. **`induction` first, `unfold` second.** Never `unfold` + `split` before inducting—peeling
+   off one element early locks your `ih` to a specific mutated state instead of an arbitrary one.
+2. **Generalize every moving argument.** Put every parameter that changes in the recursive call
+   into `generalizing ...` (e.g., `induction ops generalizing m`).
+3. **Destructure pairs in the branch header & feed the NEXT state to `ih`.**
+   Use `| cons ⟨p, v⟩ tail ih =>` so pattern matches reduce cleanly, then instantiate `ih` with
+   `updateNode m p v` (not `m`).
+4. **`let` for data, `have` for `Prop`.** If you name the next state (`m'`), use `let`
+   (transparent to the kernel), not `have` (erases the definition).
+
+**Frame-Lemma Warning:** Never drop an evaluation point (`q`) via `suffices` or `congr`.
+Check whether global equality (`f = g`) still holds at the *modified* key `p` before trying it.
+-/
+
+/-- EXERCISE 1.7a (Contrast Drill — Know when NOT to induct):
+A literal 1-element batch needs no induction at all. Keep this handy for `1.8`. -/
+theorem updateBatch_single {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v : S) :
+    updateBatch m [(p, v)] = updateNode m p v := by
+  sorry
+
+/-- EXERCISE 1.7b (Dual-State Generalization):
+If two maps already agree at `q`, running the SAME batch `ops` on both preserves agreement at `q`
+(even if `ops` overwrites `q`!).
+Target skill: BOTH `m1` and `m2` move on every step — generalize both and pass both next states to `ih`. -/
+theorem updateBatch_local_eq {Pid S : Type} [DecidableEq Pid]
+    (m1 m2 : NodeMap Pid S) (ops : List (Pid × S)) (q : Pid)
+    (hEq : m1 q = m2 q) :
+    updateBatch m1 ops q = updateBatch m2 ops q := by
+  sorry
+
+/-- EXERCISE 1.7c (Next-State Rewriting + Splitting `∈`):
+If `p` is never written by `ops`, writing `(p, v)` BEFORE `ops` equals writing `(p, v)` AFTER `ops`.
+Target skill: `induction ops generalizing m`, split `hNotIn` into head + tail, bind the next map
+with `let` (not `have`!), and reuse `1.5` (`updateNode_comm`). -/
+theorem updateBatch_disjoint_comm {Pid S : Type} [DecidableEq Pid]
+    (m : NodeMap Pid S) (ops : List (Pid × S)) (p : Pid) (v : S)
+    (hNotIn : ∀ p' v', (p', v') ∈ ops → p ≠ p') :
+    updateBatch (updateNode m p v) ops = updateNode (updateBatch m ops) p v := by
+  sorry
+
+/-- EXERCISE 1.7d (Shadowed Initial Write — Branching inside Accumulator Induction):
+If `ops` writes to `p` at least once, an initial write `(p, v1)` before `ops` is completely erased.
+Target skill: after `| cons ⟨p', v'⟩ tail ih =>`, case-split on `p = p'`; one branch closes
+immediately via `1.4` (`updateNode_overwrite`), the other shifts the write past `p'` via `1.5`
+and calls `ih` on the next state. -/
+theorem updateBatch_shadowed_init {Pid S : Type} [DecidableEq Pid]
+    (m : NodeMap Pid S) (ops : List (Pid × S)) (p : Pid) (v1 : S)
+    (hIn : ∃ v2, (p, v2) ∈ ops) :
+    updateBatch (updateNode m p v1) ops = updateBatch m ops := by
+  sorry
+
+/-- EXERCISE 1.7e (Anti-Pattern Audit — Why dropping `q` in a frame lemma is unprovable):
+Exhibit a concrete counterexample proving that `q` being untouched in `ops` does NOT imply
+global equality `updateBatch m ops = m`. -/
+theorem updateBatch_not_global_noop :
+    ∃ (m : NodeMap Nat Nat) (ops : List (Nat × Nat)) (q : Nat),
+      (∀ p v, (p, v) ∈ ops → q ≠ p) ∧ updateBatch m ops ≠ m := by
+  sorry
+
 /-- EXERCISE 1.8: Last-write-wins — appending `(p, v)` at the end of a batch sets `p` to `v`. -/
 theorem updateBatch_snoc_self {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S)
     (ops : List (Pid × S)) (p : Pid) (v : S) :
@@ -134,6 +200,26 @@ theorem forall_updateNode {Pid S : Type} [DecidableEq Pid] (P : S → Prop)
     (m : NodeMap Pid S) (p : Pid) (v : S)
     (hm : ∀ q, P (m q)) (hv : P v) :
     ∀ q, P (updateNode m p v q) := by
+  sorry
+
+/-- EXERCISE 1.11a (Lifting `1.9` to Batches):
+Mapping `f` over a batch-updated map equals mapping `f` over the initial map and over every
+written value in `ops`.
+Target skill: `generalizing m` + rewrite with `mapNodes_updateNode` (`1.9`). -/
+theorem mapNodes_updateBatch {Pid S T : Type} [DecidableEq Pid] (f : S → T)
+    (m : NodeMap Pid S) (ops : List (Pid × S)) :
+    mapNodes f (updateBatch m ops) =
+    updateBatch (mapNodes f m) (ops.map (fun kv => (kv.1, f kv.2))) := by
+  sorry
+
+/-- EXERCISE 1.11b (Lifting `1.11` to Batches):
+If invariant `P` holds across `m` and holds for every value in `ops`, then `P` holds across
+`updateBatch m ops`.
+Target skill: `generalizing m` + feed `forall_updateNode` (`1.11`) as the new invariant proof to `ih`. -/
+theorem updateBatch_preserves_inv {Pid S : Type} [DecidableEq Pid] (P : S → Prop)
+    (m : NodeMap Pid S) (ops : List (Pid × S))
+    (hm : ∀ q, P (m q)) (hops : ∀ p v, (p, v) ∈ ops → P v) :
+    ∀ q, P (updateBatch m ops q) := by
   sorry
 
 /-- EXERCISE 1.12: Existential witness survival: if `∃ q, q ≠ p ∧ P (m q)`, updating `p`
@@ -391,6 +477,16 @@ theorem eqOn_updateNode_of_not_mem {Pid S : Type} [DecidableEq Pid]
     EqOn (updateNode m p v) m A := by
   sorry
 
+/-- EXERCISE 3.13a (Spaced Check — Cluster Frame Lemma):
+If no target in `ops` belongs to sub-cluster `A`, then `updateBatch m ops` agrees with `m` on `A`.
+Challenge: prove this directly by `induction ops generalizing m` + `eqOn_equiv` (`3.10`) + `3.13`
+(without calling `1.7`) to verify your accumulator reflex still fires cleanly. -/
+theorem eqOn_updateBatch_of_disjoint {Pid S : Type} [DecidableEq Pid]
+    (m : NodeMap Pid S) (ops : List (Pid × S)) (A : MySet Pid)
+    (hDisj : ∀ p v, (p, v) ∈ ops → ¬ A p) :
+    EqOn (updateBatch m ops) m A := by
+  sorry
+
 /-- EXERCISE 3.14: Updating the same node `p` to the same value `v` in two maps that agree on `A`
 makes them agree on `A ∪ {p}`. -/
 theorem eqOn_updateNode_both {Pid S : Type} [DecidableEq Pid]
@@ -614,6 +710,30 @@ theorem addMsg_removeMsg_comm_of_ne {M : Type} [DecidableEq M] (b : MsgBag M)
 def addMsgs {M : Type} [DecidableEq M] (b : MsgBag M) : List M → MsgBag M
   | []      => b
   | m :: ms => addMsgs (addMsg b m) ms
+
+/-!
+### COLD TRANSFER CHECK — Same Pattern, New Accumulator (`MsgBag`)
+`addMsgs` has the exact same tail-recursive shape as `updateBatch` (`b` is the moving state).
+Run the 4-point pre-flight checklist from Part 1 without looking back before tackling `5.12–5.15`.
+-/
+
+/-- EXERCISE 5.11a: Frame lemma for `addMsgs` — messages absent from `ms` keep their exact count. -/
+theorem addMsgs_preserves_untouched {M : Type} [DecidableEq M]
+    (b : MsgBag M) (ms : List M) (q : M) (hNotIn : ∀ m ∈ ms, q ≠ m) :
+    addMsgs b ms q = b q := by
+  sorry
+
+/-- EXERCISE 5.11b: Monotonicity of `addMsgs` — sending a batch never decreases any message's count. -/
+theorem addMsgs_mono {M : Type} [DecidableEq M]
+    (b : MsgBag M) (ms : List M) (q : M) :
+    b q ≤ addMsgs b ms q := by
+  sorry
+
+/-- EXERCISE 5.11c (Bridge to Part 4): Exact closed-form count after `addMsgs`. -/
+theorem addMsgs_count_eq {M : Type} [DecidableEq M]
+    (b : MsgBag M) (ms : List M) (q : M) :
+    addMsgs b ms q = b q + ms.countP (fun x => decide (x = q)) := by
+  sorry
 
 /-- EXERCISE 5.12: `addMsgs` commutes with a single `addMsg`.
 Hint: `induction ms generalizing b`. -/
