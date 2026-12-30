@@ -108,6 +108,7 @@ theorem updateBatch_preserves_untouched {Pid S : Type} [DecidableEq Pid] (m : No
     · rfl
 
 /-!
+```markdown
 ### FIELD NOTES — Tail-Recursive State Transitions (`foldl` / Accumulator Pattern)
 
 Functions like `updateBatch` and `addMsgs` mutate their accumulator on the way **down**
@@ -126,23 +127,45 @@ Functions like `updateBatch` and `addMsgs` mutate their accumulator on the way *
 
 **Frame-Lemma Warning:** Never drop an evaluation point (`q`) via `suffices` or `congr`.
 Check whether global equality (`f = g`) still holds at the *modified* key `p` before trying it.
+```
 -/
 
 /-- EXERCISE 1.7a (Contrast Drill — Know when NOT to induct):
 A literal 1-element batch needs no induction at all. Keep this handy for `1.8`. -/
 theorem updateBatch_single {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v : S) :
-    updateBatch m [(p, v)] = updateNode m p v := by
-  sorry
+  updateBatch m [(p, v)] = updateNode m p v := by
+    unfold updateBatch
+    exact List.map_inj.mp (rfl: List.map (updateBatch (updateNode m p v) []) = List.map (updateNode m p v))
+
+theorem updateBatch_single_alternate {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v : S) :
+  updateBatch m [(p, v)] = updateNode m p v := by
+    unfold updateBatch
+    unfold updateBatch
+    rfl
+
+theorem updateBatch_single_alternate_2 {Pid S : Type} [DecidableEq Pid] (m : NodeMap Pid S) (p : Pid) (v : S) :
+  updateBatch m [(p, v)] = updateNode m p v := by
+    grind only [updateBatch]
 
 /-- EXERCISE 1.7b (Dual-State Generalization):
 If two maps already agree at `q`, running the SAME batch `ops` on both preserves agreement at `q`
 (even if `ops` overwrites `q`!).
 Target skill: BOTH `m1` and `m2` move on every step — generalize both and pass both next states to `ih`. -/
 theorem updateBatch_local_eq {Pid S : Type} [DecidableEq Pid]
-    (m1 m2 : NodeMap Pid S) (ops : List (Pid × S)) (q : Pid)
-    (hEq : m1 q = m2 q) :
-    updateBatch m1 ops q = updateBatch m2 ops q := by
-  sorry
+  (m1 m2 : NodeMap Pid S) (ops : List (Pid × S)) (q : Pid)
+  (hEq : m1 q = m2 q) :
+  updateBatch m1 ops q = updateBatch m2 ops q := by
+    induction ops generalizing m1 m2 with
+    | nil =>
+      simpa only [updateBatch]
+    | cons head tail ih =>
+      rcases head with ⟨p, v⟩
+      unfold updateBatch
+      unfold updateNode
+      unfold updateBatch
+      split
+      · simp_all
+      · exact ih (updateNode m1 p v) (updateNode m2 p v) (by grind only [updateNode])
 
 /-- EXERCISE 1.7c (Next-State Rewriting + Splitting `∈`):
 If `p` is never written by `ops`, writing `(p, v)` BEFORE `ops` equals writing `(p, v)` AFTER `ops`.
