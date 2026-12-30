@@ -461,7 +461,7 @@ structure UnitQuat where
   deriving DecidableEq, Repr
 
 namespace UnitQuat
-def identity : UnitQuat := ⟨Quat.identity, by simp [Quat.identity]; grind⟩
+def identity : UnitQuat := ⟨Quat.identity, by simp [Quat.identity];⟩
 def mul (p q : UnitQuat) : UnitQuat :=
   ⟨p.val * q.val, by rw [quat_normSq_mul, p.unit, q.unit]; grind⟩
 def inv (q : UnitQuat) : UnitQuat :=

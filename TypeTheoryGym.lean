@@ -1,1 +1,5 @@
-import TypeTheoryGym.Basic
+import TypeTheoryGym.AlgebSpecsControlInvariants
+import TypeTheoryGym.DistributedSystemsPatterns
+import TypeTheoryGym.LTS
+import TypeTheoryGym.SpecAndReflectionDrills
+import TypeTheoryGym.Transport
