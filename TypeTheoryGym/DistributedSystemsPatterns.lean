@@ -170,12 +170,45 @@ theorem updateBatch_local_eq {Pid S : Type} [DecidableEq Pid]
 /-- EXERCISE 1.7c (Next-State Rewriting + Splitting `∈`):
 If `p` is never written by `ops`, writing `(p, v)` BEFORE `ops` equals writing `(p, v)` AFTER `ops`.
 Target skill: `induction ops generalizing m`, split `hNotIn` into head + tail, bind the next map
-with `let` (not `have`!), and reuse `1.5` (`updateNode_comm`). -/
+with `let` (not `have`!), and reuse `1.5` (`updateNode_comm`).
+Pid S : Type
+inst✝ : DecidableEq Pid
+m : NodeMap Pid S
+p1 p2 : Pid
+hne : p1 ≠ p2
+v1 v2 : S
+⊢ updateNode (updateNode m p1 v1) p2 v2 = updateNode (updateNode m p2 v2) p1 v1
+-/
 theorem updateBatch_disjoint_comm {Pid S : Type} [DecidableEq Pid]
-    (m : NodeMap Pid S) (ops : List (Pid × S)) (p : Pid) (v : S)
-    (hNotIn : ∀ p' v', (p', v') ∈ ops → p ≠ p') :
-    updateBatch (updateNode m p v) ops = updateNode (updateBatch m ops) p v := by
-  sorry
+  (m : NodeMap Pid S) (ops : List (Pid × S)) (p : Pid) (v : S)
+  (hNotIn : ∀ p' v', (p', v') ∈ ops → p ≠ p') :
+  updateBatch (updateNode m p v) ops = updateNode (updateBatch m ops) p v := by
+    induction ops generalizing m with
+    | nil =>
+      change updateBatch (updateNode m p v) [] = updateNode m p v
+      change updateNode m p v = updateNode m p v
+      rfl
+    | cons head tail ih =>
+      rcases head with ⟨p', v'⟩
+      have hNotIn': p ≠ p' := by
+        apply hNotIn (v' := v')
+        · exact List.mem_cons_self
+      dsimp only [updateBatch]
+      have h2: updateNode (updateNode m p v) p' v' = updateNode (updateNode m p' v') p v := by
+        suffices ((p', v') ∈ tail → p ≠ p') by
+          grind only [updateNode]
+        intro _
+        assumption
+      rw [h2]
+      let m' := (updateNode m p' v')
+      change updateBatch (updateNode m' p v) tail = updateNode (updateBatch m' tail) p v
+      have: updateBatch (updateNode m' p v) tail =
+            updateNode (updateBatch m' tail) p v := by
+              apply ih
+              · intro p'' v'' h3
+                exact hNotIn p'' v'' (List.Mem.tail (p', v') h3)
+      rw [this]
+
 
 /-- EXERCISE 1.7d (Shadowed Initial Write — Branching inside Accumulator Induction):
 If `ops` writes to `p` at least once, an initial write `(p, v1)` before `ops` is completely erased.
